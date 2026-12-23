@@ -1,102 +1,165 @@
 import { useState, useEffect, useCallback } from "react";
-import type { Post, Tag, DictionaryItem } from "@/types";
+import type { PostSummary, Tag, DictionaryItem } from "@/types";
 import { api, AuthExpiredError, PermissionDeniedError } from "@/services/api";
-import Toast from "@/components/Toast/Toast";
+import ConfirmDialog, { type ConfirmOptions } from "@/components/common/ConfirmDialog";
 import PostForm from "@/components/Admin/PostForm";
 import PostList from "@/components/Admin/PostList";
+import PostPreview from "@/components/Admin/PostPreview";
 import TagManager from "@/components/Admin/TagManager";
 import DictionaryManager from "@/components/Admin/DictionaryManager";
+import { usePostDraft } from "@/components/Admin/usePostDraft";
+import { compressImage } from "@/utils/compressImage";
+import { indexLetter } from "@/utils/text";
+import { usePageTitle } from "@/utils/usePageTitle";
 
 interface AdminProps {
   token: string;
   tags: Tag[];
   dictionaryItems: DictionaryItem[];
-  refreshData: () => void;
+  refreshData: () => Promise<void>;
+  showToast: (message: string, type?: "error" | "success" | "warning" | "info") => void;
   onSessionExpired: () => void;
   onPermissionDenied: () => void;
 }
 
 type Tab = "posts" | "tags" | "dictionary";
 
-export default function Admin({ token, tags, dictionaryItems, refreshData, onSessionExpired, onPermissionDenied }: AdminProps) {
-  const getTodayDate = () => new Date().toISOString().split("T")[0];
+const TAB_LABELS: Record<Tab, string> = { posts: "Posts", tags: "Tags", dictionary: "Dicionário" };
 
-  const [adminPosts, setAdminPosts] = useState<Post[]>([]);
+export default function Admin({ token, tags, dictionaryItems, refreshData, showToast, onSessionExpired, onPermissionDenied }: AdminProps) {
+  usePageTitle("Admin");
+
+  const [adminPosts, setAdminPosts] = useState<PostSummary[]>([]);
   const [isLoadingAdminPosts, setIsLoadingAdminPosts] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>("posts");
+  const [confirm, setConfirm] = useState<ConfirmOptions | null>(null);
+
+  const draft = usePostDraft();
+  const [isSavingPost, setIsSavingPost] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
   const [tagName, setTagName] = useState("");
   const [isLoadingTag, setIsLoadingTag] = useState(false);
 
+  const [editingTermId, setEditingTermId] = useState<string | null>(null);
   const [term, setTerm] = useState("");
   const [definition, setDefinition] = useState("");
   const [isLoadingDictionary, setIsLoadingDictionary] = useState(false);
 
-  const [postTitle, setPostTitle] = useState("");
-  const [postDescription, setPostDescription] = useState("");
-  const [postContent, setPostContent] = useState("");
-  const [postImage, setPostImage] = useState("");
-  const [postImageFile, setPostImageFile] = useState<File | null>(null);
-  const [postDate, setPostDate] = useState(getTodayDate());
-  const [postTags, setPostTags] = useState<string[]>([]);
-  const [postIsPublic, setPostIsPublic] = useState(true);
-  const [isLoadingPost, setIsLoadingPost] = useState(false);
-  const [editingPostId, setEditingPostId] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ message: string; type: "error" | "warning" } | null>(null);
+  const handleError = useCallback((error: unknown, fallback: string) => {
+    if (error instanceof AuthExpiredError) return onSessionExpired();
+    if (error instanceof PermissionDeniedError) return onPermissionDenied();
+    console.error(error);
+    // TypeError é como o fetch relata falta de conexão, em inglês
+    showToast(error instanceof Error && !(error instanceof TypeError) ? error.message : fallback, "error");
+  }, [onSessionExpired, onPermissionDenied, showToast]);
 
   const fetchAdminPosts = useCallback(async () => {
     try {
-      setIsLoadingAdminPosts(true);
-      const data = await api.getAdminPosts(token);
-      setAdminPosts(data);
+      setAdminPosts(await api.getAdminPosts(token));
     } catch (error) {
-      if (error instanceof AuthExpiredError) { onSessionExpired(); return; }
-      if (error instanceof PermissionDeniedError) { onPermissionDenied(); return; }
-      console.error(error);
+      handleError(error, "Erro ao carregar os posts.");
     } finally {
       setIsLoadingAdminPosts(false);
     }
-  }, [token, onSessionExpired, onPermissionDenied]);
+  }, [token, handleError]);
 
   useEffect(() => {
     fetchAdminPosts();
   }, [fetchAdminPosts]);
 
-  const handleAuthError = (error: unknown) => {
-    if (error instanceof AuthExpiredError) { onSessionExpired(); return true; }
-    if (error instanceof PermissionDeniedError) { onPermissionDenied(); return true; }
-    return false;
+  const refreshAll = () => Promise.all([refreshData(), fetchAdminPosts()]);
+
+  /** Executa a ação direto ou, se houver texto não salvo, pergunta antes. */
+  const guardDraft = (action: () => void) => {
+    if (!draft.isDirty) return action();
+    setConfirm({
+      title: "Descartar o que você escreveu?",
+      message: `As alterações em "${draft.form.title || "post sem título"}" ainda não foram salvas e serão perdidas.`,
+      confirmLabel: "Descartar",
+      onConfirm: action,
+    });
   };
 
-  const handleEditClick = (post: Post) => {
-    setEditingPostId(post.id);
-    setPostTitle(post.title);
-    setPostDescription(post.description);
-    setPostContent(post.content);
-    setPostImage(post.image ?? "");
-    setPostImageFile(null);
-    setPostDate(post.date);
-    setPostTags(post.tags.map(t => t.id));
-    setPostIsPublic(post.is_public !== undefined ? post.is_public : true);
-    setActiveTab("posts");
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const handleUploadImage = useCallback(async (file: File): Promise<string | null> => {
+    try {
+      return (await api.uploadImage(await compressImage(file), token)).url;
+    } catch (error) {
+      handleError(error, "Erro ao enviar a imagem.");
+      return null;
+    }
+  }, [token, handleError]);
+
+  const handleEditPost = (post: PostSummary) => guardDraft(async () => {
+    try {
+      draft.edit(await api.getPost(post.id, token));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (error) {
+      handleError(error, "Erro ao abrir o post.");
+    }
+  });
+
+  const handleSubmitPost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const { title, description, content, image, date, tagIds, isPublic } = draft.form;
+
+    if (!title.trim() || !description.trim()) return showToast("Preencha o título e a descrição.", "warning");
+    if (!content) return showToast("O conteúdo do artigo está vazio.", "warning");
+    if (tagIds.length === 0) return showToast("Selecione pelo menos uma tag para o post.", "warning");
+
+    const payload = { title: title.trim(), description: description.trim(), content, image, date, tag_ids: tagIds, is_public: isPublic };
+    try {
+      setIsSavingPost(true);
+      if (draft.editingId) await api.updatePost(draft.editingId, payload, token);
+      else await api.createPost(payload, token);
+
+      showToast(draft.editingId ? "Post atualizado." : isPublic ? "Post publicado." : "Post salvo como privado.", "success");
+      draft.reset();
+      await refreshAll();
+    } catch (error) {
+      handleError(error, "Erro ao salvar o post. Seu rascunho continua guardado.");
+    } finally {
+      setIsSavingPost(false);
+    }
   };
 
-  const resetPostForm = () => {
-    setEditingPostId(null);
-    setPostTitle("");
-    setPostDescription("");
-    setPostContent("");
-    setPostImage("");
-    setPostImageFile(null);
-    setPostDate(getTodayDate());
-    setPostTags([]);
-    setPostIsPublic(true);
+  const confirmDelete = (title: string, message: string, remove: () => Promise<void>, success: string) => {
+    setConfirm({
+      title,
+      message,
+      confirmLabel: "Excluir",
+      onConfirm: async () => {
+        try {
+          await remove();
+          showToast(success, "success");
+          await refreshAll();
+        } catch (error) {
+          handleError(error, "Erro ao excluir.");
+        }
+      },
+    });
   };
 
-  const handleTagToggle = (tagId: string) => {
-    setPostTags((prev) =>
-      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
+  const handleDeletePost = (post: PostSummary) => confirmDelete(
+    "Excluir este post?",
+    `"${post.title}" será apagado de vez. Para só tirar do ar, edite o post e desmarque a opção de torná-lo público.`,
+    async () => {
+      await api.deletePost(post.id, token);
+      if (draft.editingId === post.id) draft.reset();
+    },
+    "Post excluído.",
+  );
+
+  const handleDeleteTag = (tag: Tag) => {
+    const uses = adminPosts.filter((p) => p.tags.some((t) => t.id === tag.id)).length;
+    confirmDelete(
+      `Excluir a tag "${tag.name}"?`,
+      uses === 0 ? "Nenhum post usa esta tag." : `Ela será removida de ${uses} ${uses === 1 ? "post" : "posts"}. Os posts continuam no ar.`,
+      async () => {
+        await api.deleteTag(tag.id, token);
+        if (draft.form.tagIds.includes(tag.id)) draft.update({ tagIds: draft.form.tagIds.filter((id) => id !== tag.id) });
+      },
+      "Tag excluída.",
     );
   };
 
@@ -105,160 +168,91 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, onSes
     if (!tagName.trim()) return;
     try {
       setIsLoadingTag(true);
-      await api.createTag({ name: tagName }, token);
+      await api.createTag({ name: tagName.trim() }, token);
       setTagName("");
-      refreshData();
+      showToast("Tag criada.", "success");
+      await refreshData();
     } catch (error) {
-      if (handleAuthError(error)) return;
-      console.error(error);
+      handleError(error, "Erro ao criar a tag.");
     } finally {
       setIsLoadingTag(false);
     }
   };
 
-  const handleDeleteTag = async (id: string) => {
-    try {
-      await api.deleteTag(id, token);
-      refreshData();
-    } catch (error) {
-      if (handleAuthError(error)) return;
-      console.error(error);
-      setToast({ message: "Erro ao deletar tag.", type: "error" });
-    }
+  const fillTermForm = (item: DictionaryItem | null) => {
+    setEditingTermId(item?.id ?? null);
+    setTerm(item?.term ?? "");
+    setDefinition(item?.definition ?? "");
   };
 
-  const handleCreateDictionaryItem = async (e: React.FormEvent) => {
+  const handleSubmitTerm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!term.trim() || !definition.trim()) return;
-    const letter = term.trim().charAt(0).toUpperCase();
+    const payload = { term: term.trim(), definition: definition.trim(), letter: indexLetter(term) };
     try {
       setIsLoadingDictionary(true);
-      await api.createDictionaryItem({ term, definition, letter }, token);
-      setTerm("");
-      setDefinition("");
-      refreshData();
+      if (editingTermId) await api.updateDictionaryItem(editingTermId, payload, token);
+      else await api.createDictionaryItem(payload, token);
+      showToast(editingTermId ? "Termo atualizado." : "Termo criado.", "success");
+      fillTermForm(null);
+      await refreshData();
     } catch (error) {
-      if (handleAuthError(error)) return;
-      console.error(error);
-      setToast({ message: "Erro ao criar o termo.", type: "error" });
+      handleError(error, "Erro ao salvar o termo.");
     } finally {
       setIsLoadingDictionary(false);
     }
   };
 
-  const handleDeleteDictionaryItem = async (id: string) => {
-    try {
-      await api.deleteDictionaryItem(id, token);
-      refreshData();
-    } catch (error) {
-      if (handleAuthError(error)) return;
-      console.error(error);
-      setToast({ message: "Erro ao deletar termo.", type: "error" });
-    }
-  };
-
-  const handleCreatePost = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!postTitle.trim() || !postDescription.trim() || !postContent.trim() || !postDate) return;
-    if (postTags.length === 0) {
-      setToast({ message: "Por favor, selecione pelo menos uma tag para o post.", type: "warning" });
-      return;
-    }
-    try {
-      setIsLoadingPost(true);
-      
-      let imageUrl = postImage;
-      if (postImageFile) {
-        const uploadResult = await api.uploadImage(postImageFile, token);
-        imageUrl = uploadResult.url;
-      }
-
-      const payload = {
-        title: postTitle,
-        description: postDescription,
-        content: postContent,
-        image: imageUrl,
-        date: postDate,
-        tag_ids: postTags,
-        is_public: postIsPublic,
-      };
-      if (editingPostId) {
-        await api.updatePost(editingPostId, payload, token);
-      } else {
-        await api.createPost(payload, token);
-      }
-      resetPostForm();
-      refreshData();
-      fetchAdminPosts();
-    } catch (error) {
-      if (handleAuthError(error)) return;
-      console.error(error);
-      setToast({ message: editingPostId ? "Erro ao atualizar o post." : "Erro ao criar o post.", type: "error" });
-    } finally {
-      setIsLoadingPost(false);
-    }
-  };
-
-  const handleDeletePost = async (id: string) => {
-    try {
-      await api.deletePost(id, token);
-      refreshData();
-      fetchAdminPosts();
-    } catch (error) {
-      if (handleAuthError(error)) return;
-      console.error(error);
-      setToast({ message: "Erro ao deletar post.", type: "error" });
-    }
-  };
+  const handleDeleteTerm = (item: DictionaryItem) => confirmDelete(
+    `Excluir o termo "${item.term}"?`,
+    "Ele sairá do dicionário e deixará de ser destacado nos artigos.",
+    async () => {
+      await api.deleteDictionaryItem(item.id, token);
+      if (editingTermId === item.id) fillTermForm(null);
+    },
+    "Termo excluído.",
+  );
 
   return (
-    <div className="flex-1 w-full container mx-auto p-4">
+    <main className="flex-1 w-full container mx-auto p-4">
       <h1 className="text-2xl font-bold mt-4 mb-6 flex justify-center dark:text-gray-100">Painel Administrativo</h1>
 
       <div className="flex gap-4 mb-8 border-b border-gray-200 dark:border-gray-800 pb-2 overflow-x-auto">
-        {(["posts", "tags", "dictionary"] as Tab[]).map(tab => (
+        {(Object.keys(TAB_LABELS) as Tab[]).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`capitalize px-4 py-2 transition-colors ${
+            className={`px-4 py-2 transition-colors ${
               activeTab === tab
                 ? "font-bold text-blue-600 dark:text-sky-blue border-b-2 border-blue-600 dark:border-sky-blue"
                 : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 cursor-pointer"
             }`}
           >
-            {tab === "dictionary" ? "Dicionário" : tab}
+            {TAB_LABELS[tab]}
           </button>
         ))}
       </div>
 
       {activeTab === "posts" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-8">
           <PostForm
-            editingPostId={editingPostId}
-            postTitle={postTitle}
-            postDescription={postDescription}
-            postContent={postContent}
-            postImage={postImage}
-            postImageFile={postImageFile}
-            postDate={postDate}
-            postTags={postTags}
-            postIsPublic={postIsPublic}
-            isLoading={isLoadingPost}
+            form={draft.form}
+            isEditing={draft.editingId !== null}
+            isDirty={draft.isDirty}
+            wasRecovered={draft.wasRecovered}
+            saveFailed={draft.saveFailed}
+            isSaving={isSavingPost}
             availableTags={tags}
-            onTitleChange={setPostTitle}
-            onDescriptionChange={setPostDescription}
-            onContentChange={setPostContent}
-            onImageFileChange={setPostImageFile}
-            onDateChange={setPostDate}
-            onTagToggle={handleTagToggle}
-            onIsPublicChange={setPostIsPublic}
-            onSubmit={handleCreatePost}
-            onCancel={resetPostForm}
+            onChange={draft.update}
+            onUploadImage={handleUploadImage}
+            onPreview={() => setIsPreviewOpen(true)}
+            onSubmit={handleSubmitPost}
+            onCancel={() => guardDraft(draft.reset)}
           />
           <PostList
             posts={adminPosts}
             isLoading={isLoadingAdminPosts}
-            onEdit={handleEditClick}
+            onEdit={handleEditPost}
             onDelete={handleDeletePost}
           />
         </div>
@@ -278,23 +272,26 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, onSes
       {activeTab === "dictionary" && (
         <DictionaryManager
           items={dictionaryItems}
+          isEditing={editingTermId !== null}
           term={term}
           definition={definition}
           isLoading={isLoadingDictionary}
           onTermChange={setTerm}
           onDefinitionChange={setDefinition}
-          onCreate={handleCreateDictionaryItem}
-          onDelete={handleDeleteDictionaryItem}
+          onSubmit={handleSubmitTerm}
+          onEdit={(item) => {
+            fillTermForm(item);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          onCancelEdit={() => fillTermForm(null)}
+          onDelete={handleDeleteTerm}
         />
       )}
 
-      {toast && (
-        <Toast
-          message={toast.message}
-          type={toast.type}
-          onClose={() => setToast(null)}
-        />
+      {isPreviewOpen && (
+        <PostPreview form={draft.form} tags={tags} dictionaryItems={dictionaryItems} onClose={() => setIsPreviewOpen(false)} />
       )}
-    </div>
+      {confirm && <ConfirmDialog {...confirm} onClose={() => setConfirm(null)} />}
+    </main>
   );
 }

@@ -7,7 +7,7 @@ interface TagManagerProps {
   isLoading: boolean;
   onTagNameChange: (name: string) => void;
   onCreate: (e: React.FormEvent) => void;
-  onDelete: (id: string) => void;
+  onDelete: (tag: Tag) => void;
 }
 
 export default function TagManager({ tags, tagName, isLoading, onTagNameChange, onCreate, onDelete }: TagManagerProps) {
@@ -61,7 +61,7 @@ export default function TagManager({ tags, tagName, isLoading, onTagNameChange, 
                 >
                   <span className="font-medium text-gray-700 dark:text-gray-300">{tag.name}</span>
                   <button
-                    onClick={() => onDelete(tag.id)}
+                    onClick={() => onDelete(tag)}
                     className="text-red-400 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-gray-700 p-2 rounded-full transition-colors cursor-pointer"
                     title="Excluir tag"
                   >
