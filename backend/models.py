@@ -1,6 +1,7 @@
 import uuid
-from sqlalchemy import Column, String, Text, ForeignKey, Table, Uuid, Boolean
+from sqlalchemy import Column, String, Text, ForeignKey, Table, Uuid, Boolean, LargeBinary
 from sqlalchemy.orm import relationship
+from content import reading_minutes
 from database import Base
 
 post_tags = Table(
@@ -32,6 +33,8 @@ class Post(Base):
     __tablename__ = 'posts'
     
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    # Endereço permanente: definido na criação e mantido mesmo que o título mude
+    slug = Column(String, unique=True, index=True, nullable=True)
     title = Column(String, nullable=False)
     description = Column(String, nullable=False)
     content = Column(String, nullable=False, default="")
@@ -43,6 +46,29 @@ class Post(Base):
     
     user = relationship('User', back_populates='posts')
     tags = relationship('Tag', secondary=post_tags, back_populates='posts')
+
+    @property
+    def reading_minutes(self) -> int:
+        return reading_minutes(self.content)
+
+    @classmethod
+    def find(cls, db, ref: str):
+        """Busca pelo slug ou, para links antigos, pelo id."""
+        try:
+            return db.get(cls, uuid.UUID(ref))
+        except ValueError:
+            return db.query(cls).filter(cls.slug == ref).first()
+
+class Image(Base):
+    __tablename__ = 'images'
+
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    content_type = Column(String, nullable=False)
+    data = Column(LargeBinary, nullable=False)
+
+    @property
+    def url(self) -> str:
+        return f"/images/{self.id}"
 
 class DictionaryItem(Base):
     __tablename__ = 'dictionary_items'

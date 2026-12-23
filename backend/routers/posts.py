@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List
 from uuid import UUID
@@ -6,27 +6,55 @@ from uuid import UUID
 from database import get_db
 import models
 import schemas
+from content import html_to_text, is_empty_content, normalize, unique_slug
 from dependencies import verify_admin
 
 router = APIRouter()
 
-@router.get("/", response_model=List[schemas.PostResponse])
-def get_all(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    posts = db.query(models.Post).filter(models.Post.is_public == True).offset(skip).limit(limit).all()
-    return posts
+def newest_first(query):
+    return query.order_by(models.Post.date.desc(), models.Post.title)
 
-@router.get("/admin", response_model=List[schemas.PostResponse])
-def get_all_admin(skip: int = 0, limit: int = 100, db: Session = Depends(get_db), admin_email: str = Depends(verify_admin)):
-    posts = db.query(models.Post).offset(skip).limit(limit).all()
-    return posts
+def validate(post: schemas.PostCreate):
+    if not post.title.strip():
+        raise HTTPException(status_code=400, detail="O título é obrigatório.")
+    if is_empty_content(post.content):
+        raise HTTPException(status_code=400, detail="O conteúdo do artigo está vazio.")
+    if not post.tag_ids:
+        raise HTTPException(status_code=400, detail="Pelo menos uma tag é obrigatória.")
 
-@router.get("/{post_id}", response_model=schemas.PostResponse)
-def get_post(post_id: UUID, db: Session = Depends(get_db)):
-    # Rota pública: um post privado responde 404, como se não existisse
-    post = db.query(models.Post).filter(models.Post.id == post_id, models.Post.is_public == True).first()
+@router.get("/", response_model=List[schemas.PostSummary])
+def get_all(skip: int = 0, limit: int = 1000, db: Session = Depends(get_db)):
+    return newest_first(db.query(models.Post).filter(models.Post.is_public.is_(True))).offset(skip).limit(limit).all()
+
+@router.get("/search", response_model=List[UUID])
+def search(q: str = Query(min_length=2, max_length=100), db: Session = Depends(get_db)):
+    """Ids dos posts públicos que contêm todas as palavras, sem diferenciar acentos."""
+    words = normalize(q).split()
+    posts = newest_first(db.query(models.Post).filter(models.Post.is_public.is_(True)))
+    matches = []
+    for post in posts:
+        text = normalize(f"{post.title} {post.description} {html_to_text(post.content)}")
+        if all(word in text for word in words):
+            matches.append(post.id)
+    return matches
+
+@router.get("/admin", response_model=List[schemas.PostSummary])
+def get_all_admin(skip: int = 0, limit: int = 1000, db: Session = Depends(get_db), admin_email: str = Depends(verify_admin)):
+    return newest_first(db.query(models.Post)).offset(skip).limit(limit).all()
+
+@router.get("/admin/{post_ref}", response_model=schemas.PostResponse)
+def get_post_admin(post_ref: str, db: Session = Depends(get_db), admin_email: str = Depends(verify_admin)):
+    post = models.Post.find(db, post_ref)
     if not post:
         raise HTTPException(status_code=404, detail="Post não encontrado.")
-    
+    return post
+
+@router.get("/{post_ref}", response_model=schemas.PostResponse)
+def get_post(post_ref: str, db: Session = Depends(get_db)):
+    # Rota pública: um post privado responde 404, como se não existisse
+    post = models.Post.find(db, post_ref)
+    if not post or not post.is_public:
+        raise HTTPException(status_code=404, detail="Post não encontrado.")
     return post
 
 @router.post("/", response_model=schemas.PostResponse, status_code=status.HTTP_201_CREATED)
@@ -39,10 +67,11 @@ def create(
     if not user:
         raise HTTPException(status_code=400, detail="Admin não encontrado. Faça login antes.")
 
-    if not post.tag_ids:
-        raise HTTPException(status_code=400, detail="Pelo menos uma tag é obrigatória.")
+    validate(post)
 
+    taken = {slug for (slug,) in db.query(models.Post.slug)}
     new_post = models.Post(
+        slug=unique_slug(post.title, taken),
         title=post.title,
         description=post.description,
         content=post.content,
@@ -69,8 +98,7 @@ def update(
     if not post:
         raise HTTPException(status_code=404, detail="Post não encontrado.")
     
-    if not post_update.tag_ids:
-        raise HTTPException(status_code=400, detail="Pelo menos uma tag é obrigatória.")
+    validate(post_update)
     
     post.title = post_update.title
     post.description = post_update.description

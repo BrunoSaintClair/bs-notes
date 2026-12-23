@@ -35,19 +35,25 @@ class DictionaryPaginatedResponse(BaseModel):
 class PostBase(BaseModel):
     title: str
     description: str
-    content: str
     image: str = ""
     date: str
     is_public: bool = True
 
 class PostCreate(PostBase):
+    content: str
     tag_ids: List[UUID] = []
 
-class PostResponse(PostBase):
+class PostSummary(PostBase):
+    """Post sem o texto, para as listagens."""
     id: UUID
+    slug: str
+    reading_minutes: int
     tags: List[TagResponse] = []
 
-    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+    model_config = ConfigDict(from_attributes=True)
+
+class PostResponse(PostSummary):
+    content: str
 
 class UserBase(BaseModel):
     username: str
