@@ -1,14 +1,10 @@
-import os
 import resend
 from fastapi import APIRouter, HTTPException, status
-from dotenv import load_dotenv
 
 import schemas
+from config import ADMIN_EMAIL, RESEND_API_KEY
 
-load_dotenv()
-
-resend.api_key = os.getenv("RESEND_API_KEY", "")
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "")
+resend.api_key = RESEND_API_KEY
 
 router = APIRouter()
 
@@ -44,7 +40,7 @@ def send_feedback(feedback: schemas.FeedbackCreate):
 
     params = {
         "from": "BS Notes <onboarding@resend.dev>",
-        "to": [ADMIN_EMAIL],
+        "to": [ADMIN_EMAIL or ""],
         "subject": f"BS Notes — Novo feedback de {feedback.name}",
         "html": html_body,
     }

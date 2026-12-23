@@ -8,15 +8,10 @@ from datetime import datetime, timedelta, timezone
 
 import models
 import schemas
+from config import ADMIN_EMAIL, GOOGLE_CLIENT_ID, JWT_SECRET
 from database import get_db
 
-import os
-
 router = APIRouter()
-
-GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
-JWT_SECRET = os.getenv("JWT_SECRET")
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL")
 
 
 def create_access_token(email: str) -> str:
@@ -48,8 +43,6 @@ def login_with_google(request: schemas.GoogleLoginRequest, db: Session = Depends
 
         if user:
             user.google_id = google_id
-            db.commit()
-            db.refresh(user)
         else:
             user = models.User(
                 email=email,
@@ -57,8 +50,9 @@ def login_with_google(request: schemas.GoogleLoginRequest, db: Session = Depends
                 google_id=google_id,
             )
             db.add(user)
-            db.commit()
-            db.refresh(user)
+
+        db.commit()
+        db.refresh(user)
 
         access_token = create_access_token(email)
 

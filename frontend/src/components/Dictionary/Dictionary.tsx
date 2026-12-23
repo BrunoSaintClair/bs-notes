@@ -1,6 +1,13 @@
 import { useState, useMemo, useEffect } from "react";
 import type { DictionaryItem } from "@/types";
 
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+const pillColors = (isSelected: boolean) =>
+  isSelected
+    ? "text-sky-blue bg-sky-blue/8 dark:bg-sky-blue/10"
+    : "text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/50";
+
 interface DictionaryProps {
   items: DictionaryItem[];
   onMount?: () => void;
@@ -13,8 +20,6 @@ export default function Dictionary({ items, onMount }: DictionaryProps) {
   useEffect(() => {
     onMount?.();
   }, [onMount]);
-
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
   const filteredItems = useMemo(() => {
     const filtered = items.filter((item) => {
@@ -39,6 +44,25 @@ export default function Dictionary({ items, onMount }: DictionaryProps) {
     return Object.entries(groups).sort(([a], [b]) => a.localeCompare(b));
   }, [filteredItems]);
 
+  const renderAllButton = (sizing: string) => (
+    <button
+      onClick={() => setSelectedLetter(null)}
+      className={`${sizing} rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer ${pillColors(selectedLetter === null)}`}
+    >
+      Todos
+    </button>
+  );
+
+  const renderLetterButton = (letter: string) => (
+    <button
+      key={letter}
+      onClick={() => setSelectedLetter(letter === selectedLetter ? null : letter)}
+      className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm font-semibold transition-all duration-200 cursor-pointer ${pillColors(selectedLetter === letter)}`}
+    >
+      {letter}
+    </button>
+  );
+
   return (
     <main className="flex-1 max-w-[1120px] mx-auto px-4 sm:px-6 py-10 md:py-16 w-full">
       {/* Page header */}
@@ -55,71 +79,17 @@ export default function Dictionary({ items, onMount }: DictionaryProps) {
         {/* Alphabet pills */}
         <div className="w-full lg:w-auto">
           <div className="flex flex-wrap gap-1.5 pb-1 lg:hidden w-full">
-            <button
-              onClick={() => setSelectedLetter(null)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer ${
-                selectedLetter === null
-                  ? "text-sky-blue bg-sky-blue/8 dark:bg-sky-blue/10"
-                  : "text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/50"
-              }`}
-            >
-              Todos
-            </button>
-            {alphabet.map((letter) => (
-              <button
-                key={letter}
-                onClick={() => setSelectedLetter(letter === selectedLetter ? null : letter)}
-                className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm font-semibold transition-all duration-200 cursor-pointer ${
-                  selectedLetter === letter
-                    ? "text-sky-blue bg-sky-blue/8 dark:bg-sky-blue/10"
-                    : "text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/50"
-                }`}
-              >
-                {letter}
-              </button>
-            ))}
+            {renderAllButton("px-3 py-1.5")}
+            {ALPHABET.map(renderLetterButton)}
           </div>
 
           <div className="hidden lg:flex flex-col gap-1.5">
             <div className="flex gap-1.5">
-              <button
-                onClick={() => setSelectedLetter(null)}
-                className={`w-[70px] h-8 flex items-center justify-center rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer ${
-                  selectedLetter === null
-                    ? "text-sky-blue bg-sky-blue/8 dark:bg-sky-blue/10"
-                    : "text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/50"
-                }`}
-              >
-                Todos
-              </button>
-              {alphabet.slice(0, 12).map((letter) => (
-                <button
-                  key={letter}
-                  onClick={() => setSelectedLetter(letter === selectedLetter ? null : letter)}
-                  className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm font-semibold transition-all duration-200 cursor-pointer ${
-                    selectedLetter === letter
-                      ? "text-sky-blue bg-sky-blue/8 dark:bg-sky-blue/10"
-                      : "text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/50"
-                  }`}
-                >
-                  {letter}
-                </button>
-              ))}
+              {renderAllButton("w-[70px] h-8 flex items-center justify-center")}
+              {ALPHABET.slice(0, 12).map(renderLetterButton)}
             </div>
             <div className="flex gap-1.5">
-              {alphabet.slice(12).map((letter) => (
-                <button
-                  key={letter}
-                  onClick={() => setSelectedLetter(letter === selectedLetter ? null : letter)}
-                  className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm font-semibold transition-all duration-200 cursor-pointer ${
-                    selectedLetter === letter
-                      ? "text-sky-blue bg-sky-blue/8 dark:bg-sky-blue/10"
-                      : "text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/50"
-                  }`}
-                >
-                  {letter}
-                </button>
-              ))}
+              {ALPHABET.slice(12).map(renderLetterButton)}
             </div>
           </div>
         </div>

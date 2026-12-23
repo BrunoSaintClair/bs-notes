@@ -32,12 +32,15 @@ Um blog pessoal e repositório de artigos criado com o intuito de compartilhar a
 ```text
 bs-notes/
 ├── backend/                  # API FastAPI e lógica de negócios
+│   ├── config.py             # Variáveis de ambiente
 │   ├── database.py           # Configuração do banco
 │   ├── dependencies.py       # Dependências de autenticação (verify_admin, etc)
 │   ├── main.py               # Ponto de entrada e configuração do app FastAPI
 │   ├── models.py             # Modelos de banco de dados (SQLAlchemy)
 │   ├── routers/              # Rotas da API separadas por contexto
-│   └── schemas.py            # Validações e tipagens de entrada/saída (Pydantic)
+│   ├── schemas.py            # Validações e tipagens de entrada/saída (Pydantic)
+│   ├── requirements-prod.txt # Dependências de execução (usadas na imagem Docker)
+│   └── requirements.txt      # Dependências de produção + ferramentas de desenvolvimento
 │
 └── frontend/                 # Interface
     ├── package.json          # Configuração de dependências

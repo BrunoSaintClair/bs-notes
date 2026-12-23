@@ -1,4 +1,4 @@
-import { FaTrash } from "react-icons/fa";
+import { FaEdit, FaTrash } from "react-icons/fa";
 import type { Post } from "@/types";
 import { formatDate } from "@/utils/formatDate";
 
@@ -8,8 +8,6 @@ interface PostListProps {
   onEdit: (post: Post) => void;
   onDelete: (id: string) => void;
 }
-
-import { FaEdit } from "react-icons/fa";
 
 export default function PostList({ posts, isLoading, onEdit, onDelete }: PostListProps) {
   return (

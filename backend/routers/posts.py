@@ -38,7 +38,7 @@ def create(
     if not user:
         raise HTTPException(status_code=400, detail="Admin não encontrado. Faça login antes.")
 
-    if not post.tag_ids or len(post.tag_ids) == 0:
+    if not post.tag_ids:
         raise HTTPException(status_code=400, detail="Pelo menos uma tag é obrigatória.")
 
     new_post = models.Post(
@@ -50,10 +50,7 @@ def create(
         is_public=post.is_public,
         user_id=user.id
     )
-    
-    if post.tag_ids:
-        tags = db.query(models.Tag).filter(models.Tag.id.in_(post.tag_ids)).all()
-        new_post.tags = tags
+    new_post.tags = db.query(models.Tag).filter(models.Tag.id.in_(post.tag_ids)).all()
 
     db.add(new_post)
     db.commit()
@@ -71,7 +68,7 @@ def update(
     if not post:
         raise HTTPException(status_code=404, detail="Post não encontrado.")
     
-    if post_update.tag_ids is not None and len(post_update.tag_ids) == 0:
+    if not post_update.tag_ids:
         raise HTTPException(status_code=400, detail="Pelo menos uma tag é obrigatória.")
     
     post.title = post_update.title
@@ -80,10 +77,7 @@ def update(
     post.image = post_update.image
     post.date = post_update.date
     post.is_public = post_update.is_public
-    
-    if post_update.tag_ids is not None:
-        tags = db.query(models.Tag).filter(models.Tag.id.in_(post_update.tag_ids)).all()
-        post.tags = tags
+    post.tags = db.query(models.Tag).filter(models.Tag.id.in_(post_update.tag_ids)).all()
 
     db.commit()
     db.refresh(post)

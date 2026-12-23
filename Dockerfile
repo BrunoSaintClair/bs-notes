@@ -5,7 +5,8 @@ FROM node:20-alpine AS frontend-builder
 WORKDIR /app/frontend
 
 COPY frontend/package*.json ./
-RUN npm ci
+# A auditoria do npm não altera o que é instalado e pode travar o build por minutos
+RUN npm ci --no-audit --no-fund
 
 ARG VITE_GOOGLE_CLIENT_ID
 ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
@@ -29,15 +30,13 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Instala dependências de compilação mínimas para psycopg2 e healthcheck
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    libpq-dev \
-    curl \
+# curl é usado pelo healthcheck. As dependências Python têm wheels prontas,
+# então não é preciso instalar compilador nem headers do Postgres.
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY backend/requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+COPY backend/requirements-prod.txt ./
+RUN pip install --no-cache-dir -r requirements-prod.txt
 
 # Copia código da aplicação backend
 COPY backend/ ./

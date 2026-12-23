@@ -2,26 +2,12 @@ import { useEffect, useState } from 'react';
 import { ThemeContext, type Theme } from '@/components/Theme/ThemeContext';
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (typeof window !== 'undefined') {
-      const savedTheme = localStorage.getItem('theme') as Theme;
-      if (savedTheme) {
-        return savedTheme;
-      }
-      return 'dark';
-    }
-    return 'dark';
-  });
+  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('theme') as Theme) || 'dark');
 
   useEffect(() => {
     const root = window.document.documentElement;
     root.classList.remove('light', 'dark');
-
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.add('light');
-    }
+    root.classList.add(theme === 'dark' ? 'dark' : 'light');
 
     localStorage.setItem('theme', theme);
   }, [theme]);

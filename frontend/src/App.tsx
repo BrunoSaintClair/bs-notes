@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from "react";
 import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 import Header from "@/components/Header/Header";
@@ -6,12 +6,31 @@ import Footer from "@/components/Footer/Footer";
 import Blog from "@/components/Blog/Blog";
 import Dictionary from "@/components/Dictionary/Dictionary";
 import About from "@/components/About/About";
-import Admin from "@/components/Admin/Admin";
 import PostDetail from "@/components/Blog/PostDetail";
 import Toast from "@/components/Toast/Toast";
 import type { Post, Tag, DictionaryItem, User } from "@/types";
 import { api } from "@/services/api";
 import { useTheme } from "@/components/Theme/ThemeContext";
+
+// Carregado sob demanda: o editor de texto é pesado e só o admin o utiliza
+const Admin = lazy(() => import("@/components/Admin/Admin"));
+
+function readCache<T>(key: string, fallback: T): T {
+  const cached = localStorage.getItem(key);
+  return cached ? JSON.parse(cached) : fallback;
+}
+
+const LoadingScreen = () => (
+  <div className="flex-1 flex flex-col items-center justify-center p-8 animate-fade-in text-center">
+    <div className="w-12 h-12 border-4 border-sky-200 dark:border-sky-900 border-t-sky-500 dark:border-t-sky-500 rounded-full animate-spin mb-6 shadow-md"></div>
+    <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 font-heading">
+      Preparando tudo...
+    </h2>
+    <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md">
+      O servidor back-end pode estar hibernando e iniciando no momento. Isso pode levar alguns segundos adicionais. Obrigado pela paciência!
+    </p>
+  </div>
+);
 
 const PermissionDeniedRedirect = ({ onDenied }: { onDenied: () => void }) => {
   useEffect(() => {
@@ -57,32 +76,17 @@ function App() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [posts, setPosts] = useState<Post[]>(() => {
-    const cached = localStorage.getItem("bs_cached_posts");
-    return cached ? JSON.parse(cached) : [];
-  });
-  const [tags, setTags] = useState<Tag[]>(() => {
-    const cached = localStorage.getItem("bs_cached_tags");
-    return cached ? JSON.parse(cached) : [];
-  });
-  const [dictionaryItems, setDictionaryItems] = useState<DictionaryItem[]>(() => {
-    const cached = localStorage.getItem("bs_cached_dictionary");
-    return cached ? JSON.parse(cached) : [];
-  });
+  const [posts, setPosts] = useState<Post[]>(() => readCache("bs_cached_posts", []));
+  const [tags, setTags] = useState<Tag[]>(() => readCache("bs_cached_tags", []));
+  const [dictionaryItems, setDictionaryItems] = useState<DictionaryItem[]>(() => readCache("bs_cached_dictionary", []));
 
   const [pendingPostsUpdate, setPendingPostsUpdate] = useState<Post[] | null>(null);
 
-  const [user, setUser] = useState<User | null>(() => {
-    const storedUser = localStorage.getItem("user");
-    return storedUser ? JSON.parse(storedUser) : null;
-  });
+  const [user, setUser] = useState<User | null>(() => readCache("user", null));
 
   const [token, setToken] = useState<string | null>(localStorage.getItem("authToken"));
 
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    const cachedPosts = localStorage.getItem("bs_cached_posts");
-    return !cachedPosts;
-  });
+  const [isLoading, setIsLoading] = useState<boolean>(() => !localStorage.getItem("bs_cached_posts"));
   const [error, setError] = useState<string | null>(null);
 
   const [toastConfig, setToastConfig] = useState<{
@@ -94,6 +98,7 @@ function App() {
   } | null>(null);
 
   const lastFocusFetchRef = useRef<number>(Date.now());
+  const pathnameRef = useRef(location.pathname);
 
   const showToast = useCallback((
     message: string,
@@ -128,10 +133,16 @@ function App() {
     showToast("Você não tem permissão para acessar a área administrativa.", "warning");
   }, [navigate, showToast]);
 
+  const applyPosts = useCallback((newPosts: Post[]) => {
+    setPosts(newPosts);
+    localStorage.setItem("bs_cached_posts", JSON.stringify(newPosts));
+    setPendingPostsUpdate(null);
+  }, []);
+
   const fetchInitialData = useCallback(async (isExplicitRefresh = false, autoApply = false) => {
     try {
-      const cachedPostsJson = localStorage.getItem("bs_cached_posts");
-      const cachedPosts: Post[] = cachedPostsJson ? JSON.parse(cachedPostsJson) : [];
+      const isHome = pathnameRef.current === "/";
+      const cachedPosts = readCache<Post[]>("bs_cached_posts", []);
 
       if (cachedPosts.length === 0 && !isExplicitRefresh) {
         setIsLoading(true);
@@ -150,37 +161,16 @@ function App() {
       const postsChanged = JSON.stringify(postsData) !== JSON.stringify(cachedPosts);
 
       if (postsChanged) {
-        const isHome = location.pathname === "/";
+        const msg = postsData.length > cachedPosts.length
+          ? "Novo artigo publicado!"
+          : "Conteúdo do blog atualizado.";
+
         if (cachedPosts.length === 0 || isExplicitRefresh || autoApply || isHome) {
-          setPosts(postsData);
-          localStorage.setItem("bs_cached_posts", JSON.stringify(postsData));
-          setPendingPostsUpdate(null);
-
-          const isNew = postsData.length > cachedPosts.length;
-          const msg = isNew
-            ? "Novo artigo publicado!"
-            : "Conteúdo do blog atualizado.";
-
-
+          applyPosts(postsData);
           showToast(msg, "info");
         } else {
           setPendingPostsUpdate(postsData);
-
-          const isNew = postsData.length > cachedPosts.length;
-          const msg = isNew
-            ? "Novo artigo publicado!"
-            : "Conteúdo do blog atualizado.";
-
-          showToast(
-            msg,
-            "info",
-            "Clique para atualizar feed",
-            () => {
-              setPosts(postsData);
-              localStorage.setItem("bs_cached_posts", JSON.stringify(postsData));
-              setPendingPostsUpdate(null);
-            }
-          );
+          showToast(msg, "info", "Clique para atualizar feed", () => applyPosts(postsData));
         }
       }
     } catch (err) {
@@ -191,7 +181,7 @@ function App() {
     } finally {
       setIsLoading(false);
     }
-  }, [showToast, location.pathname]);
+  }, [applyPosts, showToast]);
 
   const fetchDictionary = useCallback(async () => {
     try {
@@ -206,22 +196,14 @@ function App() {
     }
   }, []);
 
-  const prevPathnameRef = useRef(location.pathname);
-
+  // Revalida os dados uma vez a cada troca de rota
   useEffect(() => {
-    if (prevPathnameRef.current !== location.pathname) {
-      prevPathnameRef.current = location.pathname;
+    if (pathnameRef.current === location.pathname) return;
+    pathnameRef.current = location.pathname;
 
-      if (location.pathname === "/" || pendingPostsUpdate) {
-        if (pendingPostsUpdate) {
-          setPosts(pendingPostsUpdate);
-          localStorage.setItem("bs_cached_posts", JSON.stringify(pendingPostsUpdate));
-          setPendingPostsUpdate(null);
-        }
-        fetchInitialData(false, true);
-      }
-    }
-  }, [location.pathname, pendingPostsUpdate, fetchInitialData]);
+    if (pendingPostsUpdate) applyPosts(pendingPostsUpdate);
+    fetchInitialData(false, location.pathname === "/" || pendingPostsUpdate !== null);
+  }, [location.pathname, pendingPostsUpdate, applyPosts, fetchInitialData]);
 
   useEffect(() => {
     fetchInitialData();
@@ -243,12 +225,10 @@ function App() {
     };
   }, [fetchInitialData, fetchDictionary]);
 
-
   const refreshData = useCallback(async () => {
     await fetchInitialData(true);
     await fetchDictionary();
   }, [fetchInitialData, fetchDictionary]);
-
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -258,15 +238,7 @@ function App() {
       />
 
       {isLoading ? (
-        <div className="flex-1 flex flex-col items-center justify-center p-8 animate-fade-in text-center">
-          <div className="w-12 h-12 border-4 border-sky-200 dark:border-sky-900 border-t-sky-500 dark:border-t-sky-500 rounded-full animate-spin mb-6 shadow-md"></div>
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 font-heading">
-            Preparando tudo...
-          </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md">
-            O servidor back-end pode estar hibernando e iniciando no momento. Isso pode levar alguns segundos adicionais. Obrigado pela paciência!
-          </p>
-        </div>
+        <LoadingScreen />
       ) : error ? (
         <div className="flex-1 flex items-center justify-center text-red-500">{error}</div>
       ) : (
@@ -288,14 +260,16 @@ function App() {
           <Route path="/admin" element={
             user && token ? (
               user.is_admin ? (
-                <Admin 
-                  token={token}
-                  tags={tags} 
-                  dictionaryItems={dictionaryItems}
-                  refreshData={refreshData}
-                  onSessionExpired={handleSessionExpired}
-                  onPermissionDenied={handlePermissionDenied}
-                />
+                <Suspense fallback={<LoadingScreen />}>
+                  <Admin 
+                    token={token}
+                    tags={tags} 
+                    dictionaryItems={dictionaryItems}
+                    refreshData={refreshData}
+                    onSessionExpired={handleSessionExpired}
+                    onPermissionDenied={handlePermissionDenied}
+                  />
+                </Suspense>
               ) : (
                 <PermissionDeniedRedirect onDenied={handlePermissionDenied} />
               )

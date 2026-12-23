@@ -1,5 +1,4 @@
-import { FaTrash } from "react-icons/fa";
-import { FaPlus } from "react-icons/fa";
+import { FaPlus, FaTrash } from "react-icons/fa";
 import type { Tag } from "@/types";
 
 interface TagManagerProps {

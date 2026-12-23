@@ -8,9 +8,6 @@ MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
 
 @router.post("/")
 async def upload_file(file: UploadFile = File(...), admin_email: str = Depends(verify_admin)):
-    if not file:
-        raise HTTPException(status_code=400, detail="Nenhum arquivo enviado.")
-    
     content_type = file.content_type or "image/png"
     if not content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="Apenas arquivos de imagem são permitidos.")

@@ -46,17 +46,11 @@ export const api = {
     return response.json();
   },
 
-  getPost: async (id: string): Promise<Post> => {
-    const response = await fetch(`${API_URL}/posts/${id}`);
-    if (!response.ok) throw new Error("Erro buscando post");
-    return response.json();
-  },
-
   getTags: async (): Promise<Tag[]> => {
     const response = await fetch(`${API_URL}/tags/?limit=100`);
     if (!response.ok) throw new Error("Erro buscando tags");
     return response.json();
-  },    
+  },
 
   getDictionaryItems: async (): Promise<DictionaryItem[]> => {
     const response = await fetch(`${API_URL}/dictionary/?limit=1000`);
@@ -145,17 +139,6 @@ export const api = {
     return response.json();
   },
 
-  updateDictionaryItem: async (id: string, item: DictionaryItemCreate, token: string): Promise<DictionaryItem> => {
-    const response = await fetch(`${API_URL}/dictionary/${id}`, {
-      method: "PUT",
-      headers: getAuthHeaders(token),
-      body: JSON.stringify(item),
-    });
-    checkAuth(response);
-    if (!response.ok) throw new Error("Erro ao atualizar item");
-    return response.json();
-  },
-
   deleteDictionaryItem: async (id: string, token: string): Promise<void> => {
     const response = await fetch(`${API_URL}/dictionary/${id}`, {
       method: "DELETE",
@@ -192,5 +175,4 @@ export const api = {
     if (!response.ok) throw new Error("Erro ao fazer upload da imagem");
     return response.json();
   },
-
 };

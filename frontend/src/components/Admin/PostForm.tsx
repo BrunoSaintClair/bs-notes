@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { FaEdit, FaPlus, FaTimes } from "react-icons/fa";
 import type { Tag } from "@/types";
 import RichTextEditor from "@/components/Admin/RichTextEditor";
@@ -31,6 +32,12 @@ export default function PostForm({
   onTitleChange, onDescriptionChange, onContentChange, onImageFileChange,
   onDateChange, onTagToggle, onIsPublicChange, onSubmit, onCancel,
 }: PostFormProps) {
+  // Sem o memo, cada tecla digitada criaria uma nova URL e recarregaria a prévia
+  const imagePreview = useMemo(
+    () => (postImageFile ? URL.createObjectURL(postImageFile) : postImage),
+    [postImageFile, postImage]
+  );
+
   return (
     <div className="bg-white dark:bg-gray-900 p-6 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 h-fit">
       <h2 className="text-xl font-bold mb-6 text-gray-800 dark:text-gray-100 flex items-center gap-2">
@@ -82,21 +89,14 @@ export default function PostForm({
             <input
               type="file"
               accept="image/*"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  onImageFileChange(file);
-                } else {
-                  onImageFileChange(null);
-                }
-              }}
+              onChange={(e) => onImageFileChange(e.target.files?.[0] ?? null)}
               className="w-full p-2 bg-transparent border border-gray-300 dark:border-gray-700 dark:text-gray-100 rounded focus:ring-2 focus:ring-blue-500 outline-none transition-all file:mr-4 file:py-1 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
               disabled={isLoading}
             />
-            {(postImageFile || postImage) && (
+            {imagePreview && (
               <div className="mt-2 relative flex flex-col items-center justify-center border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-lg p-2 bg-gray-50 dark:bg-gray-800/50">
                 <img
-                  src={postImageFile ? URL.createObjectURL(postImageFile) : postImage}
+                  src={imagePreview}
                   alt="Preview"
                   className="max-h-48 rounded shadow-md object-contain"
                   />

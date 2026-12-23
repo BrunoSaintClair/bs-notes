@@ -1,6 +1,5 @@
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import Underline from "@tiptap/extension-underline";
 import {
   FaBold,
   FaItalic,
@@ -55,7 +54,6 @@ export default function RichTextEditor({ content, onContentChange, disabled = fa
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
       }),
-      Underline,
     ],
     content,
     editable: !disabled,

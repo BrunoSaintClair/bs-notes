@@ -4,6 +4,10 @@
 .vscode
 .idea
 
+# Documentação e segredos
+**/README.md
+.env*
+
 # Node / Frontend
 frontend/node_modules
 frontend/dist

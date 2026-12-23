@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import type { Post } from "@/types";
 import { api } from "@/services/api";
@@ -6,6 +6,25 @@ import { formatDate } from "@/utils/formatDate";
 import { slugify } from "@/utils/slugify";
 import ShareMenu from "@/components/Blog/ShareMenu";
 
+// Componente próprio para que a rolagem não renderize o artigo inteiro de novo
+function ReadingProgressBar() {
+  const [readingProgress, setReadingProgress] = useState(0);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      if (docHeight > 0) {
+        setReadingProgress(Math.min((scrollTop / docHeight) * 100, 100));
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  return <div className="reading-progress" style={{ width: `${readingProgress}%` }} />;
+}
 
 export default function PostDetail() {
   const { postId } = useParams<{ postId: string }>();
@@ -14,21 +33,6 @@ export default function PostDetail() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [imgError, setImgError] = useState(false);
-  const [readingProgress, setReadingProgress] = useState(0);
-
-  // Reading progress bar
-  const handleScroll = useCallback(() => {
-    const scrollTop = window.scrollY;
-    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-    if (docHeight > 0) {
-      setReadingProgress(Math.min((scrollTop / docHeight) * 100, 100));
-    }
-  }, []);
-
-  useEffect(() => {
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [handleScroll]);
 
   useEffect(() => {
     if (!postId) return;
@@ -90,11 +94,7 @@ export default function PostDetail() {
 
   return (
     <>
-      {/* Reading progress bar */}
-      <div
-        className="reading-progress"
-        style={{ width: `${readingProgress}%` }}
-      />
+      <ReadingProgressBar />
 
       <article className="flex-1 w-full max-w-[720px] lg:max-w-[860px] mx-auto px-4 sm:px-6 py-10 md:py-16 shrink-0">
         {/* Back button */}
@@ -157,7 +157,7 @@ export default function PostDetail() {
 
         {/* Article content */}
         <div
-          className="post-content prose prose-lg prose-blue dark:prose-invert max-w-none text-gray-700 dark:text-gray-300 animate-fade-in-up-delay-2"
+          className="post-content max-w-none text-gray-700 dark:text-gray-300 animate-fade-in-up-delay-2"
           dangerouslySetInnerHTML={{ __html: post.content }}
         />
 
