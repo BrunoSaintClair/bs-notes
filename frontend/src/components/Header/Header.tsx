@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import type { User } from '@/types';
 import { useTheme } from '@/components/Theme/ThemeContext';
 import { FiSun, FiMoon, FiMenu, FiX } from 'react-icons/fi';
@@ -10,10 +10,8 @@ interface HeaderProps {
 }
 
 const Header = ({ user, onLogout }: HeaderProps) => {
-    const navigate = useNavigate();
     const location = useLocation();
     const { theme, toggleTheme } = useTheme();
-    const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL;
     const [menuOpen, setMenuOpen] = useState(false);
 
     const isActive = (path: string) => {
@@ -21,7 +19,10 @@ const Header = ({ user, onLogout }: HeaderProps) => {
         return location.pathname.startsWith(path);
     };
 
-    const isAdmin = user && user.email === ADMIN_EMAIL;
+    const isAdmin = user?.is_admin;
+
+    // Valor novo a cada navegação: clicar em "Blog" limpa busca e filtros (ver key em App.tsx)
+    const blogState = { blogKey: location.key };
 
     const navLinks = [
         { label: "Blog", path: "/", active: isActive("/") && !location.pathname.startsWith("/post") },
@@ -38,20 +39,22 @@ const Header = ({ user, onLogout }: HeaderProps) => {
 
                 {/* Logo */}
                 <div className="flex items-center">
-                    <button onClick={() => { navigate("/"); setMenuOpen(false); }} className="cursor-pointer group">
-                        <h1 className="text-xl font-extrabold tracking-tight text-gray-900 dark:text-white transition-colors font-heading group-hover:text-sky-blue dark:group-hover:text-sky-blue">
+                    <Link to="/" state={blogState} onClick={() => setMenuOpen(false)} className="group">
+                        <span className="text-xl font-extrabold tracking-tight text-gray-900 dark:text-white transition-colors font-heading group-hover:text-sky-blue dark:group-hover:text-sky-blue">
                             BS Notes
-                        </h1>
-                    </button>
+                        </span>
+                    </Link>
                 </div>
 
                 {/* Desktop nav */}
                 <div className="hidden md:flex items-center gap-8">
                     <nav className="flex gap-1 items-center">
                         {navLinks.map(link => (
-                            <button
+                            <Link
                                 key={link.path}
-                                onClick={() => navigate(link.path)}
+                                to={link.path}
+                                state={blogState}
+                                aria-current={link.active ? "page" : undefined}
                                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer ${
                                     link.active
                                         ? "text-sky-blue bg-sky-blue/8 dark:bg-sky-blue/10"
@@ -59,7 +62,7 @@ const Header = ({ user, onLogout }: HeaderProps) => {
                                 }`}
                             >
                                 {link.label}
-                            </button>
+                            </Link>
                         ))}
                     </nav>
 
@@ -114,9 +117,12 @@ const Header = ({ user, onLogout }: HeaderProps) => {
             {menuOpen && (
                 <div className="md:hidden mt-3 border-t border-gray-100 dark:border-gray-800/60 pt-3 pb-2 flex flex-col gap-1 animate-fade-in">
                     {navLinks.map(link => (
-                        <button
+                        <Link
                             key={link.path}
-                            onClick={() => { navigate(link.path); setMenuOpen(false); }}
+                            to={link.path}
+                            state={blogState}
+                            aria-current={link.active ? "page" : undefined}
+                            onClick={() => setMenuOpen(false)}
                             className={`w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer ${
                                 link.active
                                     ? "text-sky-blue bg-sky-blue/5 dark:bg-sky-blue/10"
@@ -124,7 +130,7 @@ const Header = ({ user, onLogout }: HeaderProps) => {
                             }`}
                         >
                             {link.label}
-                        </button>
+                        </Link>
                     ))}
 
                     {isAdmin && (

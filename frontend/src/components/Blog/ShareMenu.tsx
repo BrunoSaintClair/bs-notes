@@ -1,18 +1,17 @@
 import { useState, useEffect, useRef } from "react";
 import { BiShareAlt, BiCopy, BiCheck } from "react-icons/bi";
 import { FaWhatsapp } from "react-icons/fa";
-import { slugify } from "@/utils/slugify";
 
 interface ShareMenuProps {
-  postId: string;
+  slug: string;
   postTitle: string;
 }
 
-export default function ShareMenu({ postId, postTitle }: ShareMenuProps) {
+export default function ShareMenu({ slug, postTitle }: ShareMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
-  const shareUrl = `${window.location.origin}/post/${slugify(postTitle) || postId}`;
+  const shareUrl = `${window.location.origin}/post/${slug}`;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -79,6 +78,7 @@ export default function ShareMenu({ postId, postTitle }: ShareMenuProps) {
               <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">Compartilhar</h3>
               <button
                 onClick={() => setIsOpen(false)}
+                aria-label="Fechar"
                 className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors cursor-pointer"
               >
                 ✕

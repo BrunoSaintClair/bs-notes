@@ -3,15 +3,21 @@ export interface Tag {
   name: string;
 }
 
-export interface Post {
+/** Post como vem nas listagens, sem o texto do artigo. */
+export interface PostSummary {
   id: string;
+  slug: string;
   title: string;
   description: string;
-  content: string;
   image?: string;
   tags: Tag[];
   date: string;
   is_public: boolean;
+  reading_minutes: number;
+}
+
+export interface Post extends PostSummary {
+  content: string;
 }
 
 export interface DictionaryItem {

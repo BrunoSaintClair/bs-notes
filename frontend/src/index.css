@@ -180,6 +180,24 @@ body {
   margin: 1.5em 0;
 }
 
+.post-content h1,
+.post-content h2,
+.post-content h3 {
+  scroll-margin-top: 6rem; /* altura do cabeçalho fixo */
+}
+
+.dict-term {
+  cursor: help;
+  text-decoration: underline dotted var(--color-sky-blue);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  border-radius: 2px;
+}
+.dict-term:focus-visible {
+  outline: 2px solid var(--color-sky-blue);
+  outline-offset: 2px;
+}
+
 /* ===== Share Modal ===== */
 .share-overlay {
   position: fixed;

@@ -1,6 +1,6 @@
-import type { Post, Tag, DictionaryItem, User, PostCreate, TagCreate, DictionaryItemCreate } from "@/types";
+import type { Post, PostSummary, Tag, DictionaryItem, User, PostCreate, TagCreate, DictionaryItemCreate } from "@/types";
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.VITE_API_URL ?? "";
 
 export class AuthExpiredError extends Error {
   constructor(message = "Sessão expirada. Faça login novamente.") {
@@ -15,6 +15,39 @@ export class PermissionDeniedError extends Error {
     this.name = "PermissionDeniedError";
   }
 }
+
+export class NotFoundError extends Error {
+  constructor(message = "Não encontrado.") {
+    super(message);
+    this.name = "NotFoundError";
+  }
+}
+
+// O banco guarda imagens como "/images/<id>". Quando a API fica em outro domínio, o
+// endereço completo é montado na leitura e desfeito ao salvar.
+const toAbsoluteImage = (url?: string) => (url?.startsWith("/images/") ? API_URL + url : url);
+const toStoredImage = (url?: string) =>
+  API_URL && url?.startsWith(`${API_URL}/images/`) ? url.slice(API_URL.length) : url;
+
+const readSummary = <T extends PostSummary>(post: T): T => ({ ...post, image: toAbsoluteImage(post.image) });
+const readPost = (post: Post): Post => ({
+  ...readSummary(post),
+  content: post.content.replaceAll('src="/images/', `src="${API_URL}/images/`),
+});
+const writePost = (post: PostCreate): PostCreate => ({
+  ...post,
+  image: toStoredImage(post.image),
+  content: post.content.replaceAll(`src="${API_URL}/images/`, 'src="/images/'),
+});
+
+/** Usa a explicação enviada pela API, quando houver. */
+const ensureOk = async (response: Response, fallback: string) => {
+  if (response.ok) return;
+  const body = await response.json().catch(() => null);
+  const message = typeof body?.detail === "string" ? body.detail : fallback;
+  if (response.status === 404) throw new NotFoundError(message);
+  throw new Error(message);
+};
 
 const getAuthHeaders = (token: string) => ({
   "Content-Type": "application/json",
@@ -31,30 +64,45 @@ const checkAuth = (response: Response) => {
 };
 
 export const api = {
-  getPosts: async (): Promise<Post[]> => {
-    const response = await fetch(`${API_URL}/posts/?limit=100`);
-    if (!response.ok) throw new Error("Erro buscando posts");
-    return response.json();
+  getPosts: async (): Promise<PostSummary[]> => {
+    const response = await fetch(`${API_URL}/posts/`);
+    await ensureOk(response, "Erro buscando posts");
+    return ((await response.json()) as PostSummary[]).map(readSummary);
   },
 
-  getAdminPosts: async (token: string): Promise<Post[]> => {
-    const response = await fetch(`${API_URL}/posts/admin?limit=100`, {
+  getAdminPosts: async (token: string): Promise<PostSummary[]> => {
+    const response = await fetch(`${API_URL}/posts/admin`, {
       headers: getAuthHeaders(token),
     });
     checkAuth(response);
-    if (!response.ok) throw new Error("Erro buscando todos os posts para admin");
+    await ensureOk(response, "Erro buscando todos os posts para admin");
+    return ((await response.json()) as PostSummary[]).map(readSummary);
+  },
+
+  /** Com token de admin, também abre posts privados. */
+  getPost: async (ref: string, token?: string | null): Promise<Post> => {
+    const path = token ? `/posts/admin/${encodeURIComponent(ref)}` : `/posts/${encodeURIComponent(ref)}`;
+    const response = await fetch(`${API_URL}${path}`, { headers: token ? getAuthHeaders(token) : undefined });
+    checkAuth(response);
+    await ensureOk(response, "Erro ao carregar o artigo.");
+    return readPost(await response.json());
+  },
+
+  searchPosts: async (query: string, signal?: AbortSignal): Promise<string[]> => {
+    const response = await fetch(`${API_URL}/posts/search?q=${encodeURIComponent(query)}`, { signal });
+    await ensureOk(response, "Erro na busca");
     return response.json();
   },
 
   getTags: async (): Promise<Tag[]> => {
-    const response = await fetch(`${API_URL}/tags/?limit=100`);
-    if (!response.ok) throw new Error("Erro buscando tags");
+    const response = await fetch(`${API_URL}/tags/?limit=1000`);
+    await ensureOk(response, "Erro buscando tags");
     return response.json();
   },
 
   getDictionaryItems: async (): Promise<DictionaryItem[]> => {
     const response = await fetch(`${API_URL}/dictionary/?limit=1000`);
-    if (!response.ok) throw new Error("Erro buscando itens do dicionário");
+    await ensureOk(response, "Erro buscando itens do dicionário");
     const data = await response.json();
     return data.items; 
   },
@@ -68,9 +116,7 @@ export const api = {
       body: JSON.stringify({ token }),
     });
 
-    if (!response.ok) {
-      throw new Error("Falha no login com Google");
-    }
+    await ensureOk(response, "Falha no login com Google");
     return response.json();
   },
 
@@ -78,22 +124,22 @@ export const api = {
     const response = await fetch(`${API_URL}/posts/`, {
       method: "POST",
       headers: getAuthHeaders(token),
-      body: JSON.stringify(post),
+      body: JSON.stringify(writePost(post)),
     });
     checkAuth(response);
-    if (!response.ok) throw new Error("Erro ao criar post");
-    return response.json();
+    await ensureOk(response, "Erro ao criar post");
+    return readPost(await response.json());
   },
 
   updatePost: async (id: string, post: PostCreate, token: string): Promise<Post> => {
     const response = await fetch(`${API_URL}/posts/${id}`, {
       method: "PUT",
       headers: getAuthHeaders(token),
-      body: JSON.stringify(post),
+      body: JSON.stringify(writePost(post)),
     });
     checkAuth(response);
-    if (!response.ok) throw new Error("Erro ao atualizar post");
-    return response.json();
+    await ensureOk(response, "Erro ao atualizar post");
+    return readPost(await response.json());
   },
 
   deletePost: async (id: string, token: string): Promise<void> => {
@@ -102,7 +148,7 @@ export const api = {
       headers: getAuthHeaders(token),
     });
     checkAuth(response);
-    if (!response.ok) throw new Error("Erro ao deletar post");
+    await ensureOk(response, "Erro ao deletar post");
   },
 
   createTag: async (tag: TagCreate, token: string): Promise<Tag> => {
@@ -112,10 +158,7 @@ export const api = {
       body: JSON.stringify(tag),
     });
     checkAuth(response);
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.detail || "Erro ao criar tag");
-    }
+    await ensureOk(response, "Erro ao criar tag");
     return response.json();
   },
 
@@ -125,7 +168,7 @@ export const api = {
       headers: getAuthHeaders(token),
     });
     checkAuth(response);
-    if (!response.ok) throw new Error("Erro ao deletar tag");
+    await ensureOk(response, "Erro ao deletar tag");
   },
 
   createDictionaryItem: async (item: DictionaryItemCreate, token: string): Promise<DictionaryItem> => {
@@ -135,7 +178,18 @@ export const api = {
       body: JSON.stringify(item),
     });
     checkAuth(response);
-    if (!response.ok) throw new Error("Erro ao criar item");
+    await ensureOk(response, "Erro ao criar item");
+    return response.json();
+  },
+
+  updateDictionaryItem: async (id: string, item: DictionaryItemCreate, token: string): Promise<DictionaryItem> => {
+    const response = await fetch(`${API_URL}/dictionary/${id}`, {
+      method: "PUT",
+      headers: getAuthHeaders(token),
+      body: JSON.stringify(item),
+    });
+    checkAuth(response);
+    await ensureOk(response, "Erro ao atualizar item");
     return response.json();
   },
 
@@ -145,7 +199,7 @@ export const api = {
       headers: getAuthHeaders(token),
     });
     checkAuth(response);
-    if (!response.ok) throw new Error("Erro ao deletar item");
+    await ensureOk(response, "Erro ao deletar item");
   },
 
   sendFeedback: async (data: { name: string; email: string; message: string }): Promise<void> => {
@@ -154,10 +208,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.detail || "Erro ao enviar feedback");
-    }
+    await ensureOk(response, "Erro ao enviar feedback");
   },
 
   uploadImage: async (file: File, token: string): Promise<{ url: string }> => {
@@ -172,7 +223,8 @@ export const api = {
       body: formData,
     });
     checkAuth(response);
-    if (!response.ok) throw new Error("Erro ao fazer upload da imagem");
-    return response.json();
+    await ensureOk(response, "Erro ao fazer upload da imagem");
+    const { url } = await response.json();
+    return { url: toAbsoluteImage(url)! };
   },
 };
