@@ -1,7 +1,9 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import type { DictionaryItem } from "@/types";
+import { indexLetter, normalize } from "@/utils/text";
+import { usePageTitle } from "@/utils/usePageTitle";
 
-const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("");
 
 const pillColors = (isSelected: boolean) =>
   isSelected
@@ -10,22 +12,18 @@ const pillColors = (isSelected: boolean) =>
 
 interface DictionaryProps {
   items: DictionaryItem[];
-  onMount?: () => void;
 }
 
-export default function Dictionary({ items, onMount }: DictionaryProps) {
+export default function Dictionary({ items }: DictionaryProps) {
+  usePageTitle("Dicionário");
   const [selectedLetter, setSelectedLetter] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
 
-  useEffect(() => {
-    onMount?.();
-  }, [onMount]);
-
   const filteredItems = useMemo(() => {
     const filtered = items.filter((item) => {
-      const matchesLetter = selectedLetter ? item.letter === selectedLetter : true;
+      const matchesLetter = selectedLetter ? indexLetter(item.term) === selectedLetter : true;
       const matchesQuery = searchQuery.trim() 
-        ? item.term.toLowerCase().includes(searchQuery.trim().toLowerCase()) 
+        ? normalize(`${item.term} ${item.definition}`).includes(normalize(searchQuery.trim())) 
         : true;
       return matchesLetter && matchesQuery;
     });
@@ -37,7 +35,7 @@ export default function Dictionary({ items, onMount }: DictionaryProps) {
   const groupedItems = useMemo(() => {
     const groups: Record<string, DictionaryItem[]> = {};
     filteredItems.forEach((item) => {
-      const letter = item.letter || item.term.charAt(0).toUpperCase();
+      const letter = indexLetter(item.term);
       if (!groups[letter]) groups[letter] = [];
       groups[letter].push(item);
     });
@@ -106,7 +104,8 @@ export default function Dictionary({ items, onMount }: DictionaryProps) {
             <path d="m21 21-4.35-4.35"></path>
           </svg>
           <input
-            type="text"
+            type="search"
+            aria-label="Procurar termo"
             placeholder="Procurar termo..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}

@@ -5,8 +5,6 @@ interface ToastProps {
   type?: "error" | "success" | "warning" | "info";
   duration?: number;
   onClose: () => void;
-  onClickAction?: () => void;
-  actionLabel?: string;
 }
 
 export default function Toast({
@@ -14,8 +12,6 @@ export default function Toast({
   type = "error",
   duration = 5000,
   onClose,
-  onClickAction,
-  actionLabel,
 }: ToastProps) {
   const [isVisible, setIsVisible] = useState(false);
 
@@ -44,32 +40,15 @@ export default function Toast({
     info: "✨",
   };
 
-  const handleClick = () => {
-    if (onClickAction) {
-      onClickAction();
-    }
-    setIsVisible(false);
-    setTimeout(onClose, 300);
-  };
-
   return (
     <div
-      onClick={onClickAction ? handleClick : undefined}
-      className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-3.5 rounded-lg shadow-lg text-white transition-all duration-300 ${
-        onClickAction ? "cursor-pointer select-none" : ""
-      } ${colors[type]} ${
+      role="status"
+      className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-3.5 rounded-lg shadow-lg text-white transition-all duration-300 ${colors[type]} ${
         isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
       }`}
     >
       <span className="text-lg font-bold">{icons[type]}</span>
-      <div className="flex flex-col text-left">
-        <span className="text-sm font-medium">{message}</span>
-        {actionLabel && (
-          <span className="text-xs font-semibold underline underline-offset-2 opacity-90 mt-0.5">
-            {actionLabel}
-          </span>
-        )}
-      </div>
+      <span className="text-sm font-medium">{message}</span>
       <button
         onClick={(e) => {
           e.stopPropagation();

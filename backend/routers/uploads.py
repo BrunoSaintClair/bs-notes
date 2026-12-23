@@ -1,23 +1,30 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
-import base64
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from sqlalchemy.orm import Session
+
+import models
+from database import get_db
 from dependencies import verify_admin
 
 router = APIRouter()
 
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
+ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/svg+xml"}
+
 
 @router.post("/")
-async def upload_file(file: UploadFile = File(...), admin_email: str = Depends(verify_admin)):
-    content_type = file.content_type or "image/png"
-    if not content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="Apenas arquivos de imagem são permitidos.")
-    
-    file_bytes = await file.read()
-    
-    if len(file_bytes) > MAX_FILE_SIZE:
+def upload_file(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    admin_email: str = Depends(verify_admin),
+):
+    if file.content_type not in ALLOWED_TYPES:
+        raise HTTPException(status_code=400, detail="Formato não aceito. Use JPG, PNG, WebP, GIF, AVIF ou SVG.")
+
+    data = file.file.read(MAX_FILE_SIZE + 1)
+    if len(data) > MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="Arquivo muito grande. Máximo 5MB.")
-    
-    b64_data = base64.b64encode(file_bytes).decode("utf-8")
-    data_url = f"data:{content_type};base64,{b64_data}"
-        
-    return {"url": data_url}
+
+    image = models.Image(content_type=file.content_type, data=data)
+    db.add(image)
+    db.commit()
+    return {"url": image.url}

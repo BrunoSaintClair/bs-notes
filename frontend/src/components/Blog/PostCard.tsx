@@ -1,27 +1,27 @@
 import { useState } from "react";
-import type { Post } from "@/types";
-import { formatDate } from "@/utils/formatDate";
+import { Link } from "react-router-dom";
+import type { PostSummary } from "@/types";
+import { formatDate } from "@/utils/date";
 
 interface PostCardProps {
-  post: Post;
-  onReadMore: () => void;
+  post: PostSummary;
 }
 
-export default function PostCard({ post, onReadMore }: PostCardProps) {
+export default function PostCard({ post }: PostCardProps) {
   const [imgError, setImgError] = useState(false);
 
   return (
-    <article className="group py-8 md:py-10 border-b border-gray-200/80 dark:border-gray-800/60 last:border-b-0 animate-fade-in">
+    <article className="group relative py-8 md:py-10 border-b border-gray-200/80 dark:border-gray-800/60 last:border-b-0 animate-fade-in">
       <div className="flex flex-col sm:flex-row gap-6 sm:gap-8">
         {/* Thumbnail */}
         <div
-          className="shrink-0 w-full h-48 sm:w-60 sm:h-44 rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800/50 cursor-pointer"
-          onClick={onReadMore}
+          className="shrink-0 w-full h-48 sm:w-60 sm:h-44 rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800/50"
         >
           {post.image && !imgError ? (
             <img
               src={post.image}
-              alt={post.title}
+              alt=""
+              loading="lazy"
               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               onError={() => setImgError(true)}
             />
@@ -49,16 +49,19 @@ export default function PostCard({ post, onReadMore }: PostCardProps) {
                 </>
               )}
               <p className="text-[13px] text-gray-400 dark:text-gray-500 font-medium uppercase tracking-[0.05em]">
-                {formatDate(post.date)}
+                {formatDate(post.date)} · {post.reading_minutes} min
               </p>
             </div>
 
             {/* Title */}
-            <h3
-              className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white mb-3 leading-snug cursor-pointer hover:text-sky-blue dark:hover:text-sky-blue transition-colors duration-200 font-heading tracking-tight"
-              onClick={onReadMore}
-            >
-              {post.title}
+            <h3 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white mb-3 leading-snug transition-colors duration-200 font-heading tracking-tight">
+              {/* after:inset-0 estende o link ao card inteiro */}
+              <Link
+                to={`/post/${post.slug}`}
+                className="group-hover:text-sky-blue transition-colors duration-200 after:absolute after:inset-0"
+              >
+                {post.title}
+              </Link>
             </h3>
 
             {/* Description */}
@@ -68,20 +71,20 @@ export default function PostCard({ post, onReadMore }: PostCardProps) {
           </div>
 
           {/* Read more */}
-          <button
-            onClick={onReadMore}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-300 hover:text-sky-blue dark:hover:text-sky-blue transition-all duration-200 cursor-pointer group/btn w-fit"
+          <span
+            aria-hidden="true"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-300 group-hover:text-sky-blue transition-all duration-200 w-fit"
           >
             Ler artigo
             <svg
-              className="w-4 h-4 transition-transform duration-200 group-hover/btn:translate-x-1"
+              className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
             >
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
             </svg>
-          </button>
+          </span>
         </div>
       </div>
     </article>

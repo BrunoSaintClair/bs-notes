@@ -1,26 +1,26 @@
-import type { Post } from "@/types";
-import { formatDate } from "@/utils/formatDate";
+import { Link } from "react-router-dom";
+import type { PostSummary } from "@/types";
+import { formatDate } from "@/utils/date";
 
 interface HeroSectionProps {
-  post: Post;
-  onReadMore: () => void;
+  post: PostSummary;
 }
 
-export default function HeroSection({ post, onReadMore }: HeroSectionProps) {
+export default function HeroSection({ post }: HeroSectionProps) {
   return (
     <section className="relative mb-16 md:mb-24 animate-fade-in-up">
       {/* Featured article card */}
-      <div 
-        className="group relative overflow-hidden rounded-2xl cursor-pointer bg-gray-950 isolate transform-gpu"
+      <Link
+        to={`/post/${post.slug}`}
+        className="group block relative overflow-hidden rounded-2xl bg-gray-950 isolate transform-gpu"
         style={{ WebkitMaskImage: '-webkit-radial-gradient(white, black)' }}
-        onClick={onReadMore}
       >
         {/* Image */}
         <div className="relative h-[320px] sm:h-[400px] md:h-[480px] overflow-hidden rounded-2xl">
           {post.image ? (
             <img
               src={post.image}
-              alt={post.title}
+              alt=""
               className="w-full h-full object-cover rounded-2xl transition-transform duration-700 group-hover:scale-105"
             />
           ) : (
@@ -39,7 +39,7 @@ export default function HeroSection({ post, onReadMore }: HeroSectionProps) {
               </span>
             )}
             <span className="text-[11px] font-medium uppercase tracking-widest text-gray-300">
-              {formatDate(post.date)}
+              {formatDate(post.date)} · {post.reading_minutes} min
             </span>
           </div>
 
@@ -58,7 +58,7 @@ export default function HeroSection({ post, onReadMore }: HeroSectionProps) {
             </svg>
           </div>
         </div>
-      </div>
+      </Link>
     </section>
   );
 }
