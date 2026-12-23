@@ -22,7 +22,8 @@ def get_all_admin(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)
 
 @router.get("/{post_id}", response_model=schemas.PostResponse)
 def get_post(post_id: UUID, db: Session = Depends(get_db)):
-    post = db.query(models.Post).filter(models.Post.id == post_id).first()
+    # Rota pública: um post privado responde 404, como se não existisse
+    post = db.query(models.Post).filter(models.Post.id == post_id, models.Post.is_public == True).first()
     if not post:
         raise HTTPException(status_code=404, detail="Post não encontrado.")
     
