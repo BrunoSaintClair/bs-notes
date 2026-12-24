@@ -13,6 +13,7 @@ import { api } from "@/services/api";
 import ScrollManager from "@/components/common/ScrollManager";
 import NotFound from "@/components/common/NotFound";
 import { readCache, removeCache, writeCache } from "@/utils/storage";
+import { useVisitCounter } from "@/utils/useVisitCounter";
 import { useTheme } from "@/components/Theme/ThemeContext";
 
 // Carregado sob demanda: o editor de texto é pesado e só o admin o utiliza
@@ -97,6 +98,8 @@ function App() {
   const [loadFailed, setLoadFailed] = useState(false);
 
   const [toast, setToast] = useState<{ id: number; message: string; type: ToastType } | null>(null);
+
+  useVisitCounter(location.pathname, user?.is_admin ?? false);
 
   const knownPostsRef = useRef<PostSummary[]>(posts);
   const lastFetchRef = useRef<number>(0);

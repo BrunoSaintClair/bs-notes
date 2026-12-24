@@ -16,6 +16,7 @@ from routers import (
     tags_router,
     uploads_router,
     users_router,
+    visits_router,
 )
 from spa import mount_spa
 
@@ -39,6 +40,7 @@ app.include_router(dictionary_router, prefix="/dictionary", tags=["Dictionary"])
 app.include_router(feedback_router, prefix="/feedback", tags=["Feedback"])
 app.include_router(uploads_router, prefix="/upload", tags=["Uploads"])
 app.include_router(images_router, prefix="/images", tags=["Images"])
+app.include_router(visits_router, prefix="/visits", tags=["Visits"])
 app.include_router(feeds_router, tags=["Feeds"])
 
 @app.get("/health", tags=["Health"])

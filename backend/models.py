@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, String, Text, ForeignKey, Table, Uuid, Boolean, LargeBinary
+from sqlalchemy import Column, String, Text, ForeignKey, Table, Uuid, Boolean, LargeBinary, DateTime, func
 from sqlalchemy.orm import relationship
 from content import reading_minutes
 from database import Base
@@ -69,6 +69,17 @@ class Image(Base):
     @property
     def url(self) -> str:
         return f"/images/{self.id}"
+
+class Visit(Base):
+    """Uma página aberta por um visitante."""
+    __tablename__ = 'visits'
+
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    # Número aleatório guardado no navegador: não identifica a pessoa
+    visitor_id = Column(Uuid, nullable=False)
+    # Vazio nas outras páginas. Ao excluir um post, os acessos continuam no total do site
+    post_id = Column(Uuid, ForeignKey('posts.id', ondelete='SET NULL'), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
 
 class DictionaryItem(Base):
     __tablename__ = 'dictionary_items'

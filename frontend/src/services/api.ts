@@ -1,4 +1,4 @@
-import type { Post, PostSummary, Tag, DictionaryItem, User, PostCreate, TagCreate, DictionaryItemCreate } from "@/types";
+import type { Post, PostSummary, Tag, DictionaryItem, User, PostCreate, TagCreate, DictionaryItemCreate, VisitStats } from "@/types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "";
 
@@ -209,6 +209,25 @@ export const api = {
       body: JSON.stringify(data),
     });
     await ensureOk(response, "Erro ao enviar feedback");
+  },
+
+  registerVisit: async (visitorId: string, path: string): Promise<void> => {
+    await fetch(`${API_URL}/visits/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ visitor_id: visitorId, path }),
+      keepalive: true,
+    });
+  },
+
+  /** Sem `days`, soma todo o período. */
+  getVisitStats: async (token: string, days: number | null): Promise<VisitStats> => {
+    const response = await fetch(`${API_URL}/visits/stats${days ? `?days=${days}` : ""}`, {
+      headers: getAuthHeaders(token),
+    });
+    checkAuth(response);
+    await ensureOk(response, "Erro ao carregar os acessos.");
+    return response.json();
   },
 
   uploadImage: async (file: File, token: string): Promise<{ url: string }> => {

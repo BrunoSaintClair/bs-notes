@@ -1,3 +1,5 @@
+import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 from uuid import UUID
 from typing import List
@@ -75,3 +77,20 @@ class FeedbackCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     email: str = Field(default="", max_length=200)
     message: str = Field(..., min_length=1, max_length=2000)
+
+class VisitCreate(BaseModel):
+    visitor_id: UUID
+    path: str = Field(..., max_length=500)
+
+class PostVisits(BaseModel):
+    id: UUID
+    slug: str
+    title: str
+    visitors: int
+    views: int
+
+class VisitStats(BaseModel):
+    since: datetime.date | None
+    visitors: int
+    views: int
+    posts: List[PostVisits]
