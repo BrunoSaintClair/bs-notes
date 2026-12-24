@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { BrowserRouter } from 'react-router-dom';
 import { ThemeProvider } from '@/components/Theme/ThemeProvider';
-import { Analytics } from '@vercel/analytics/react';
 import '@/index.css'
 import App from '@/App'
 
@@ -25,7 +24,6 @@ createRoot(document.getElementById('root')!).render(
       <ThemeProvider>
         <BrowserRouter>
           <App />
-          <Analytics />
         </BrowserRouter>
       </ThemeProvider>
     </GoogleOAuthProvider>
