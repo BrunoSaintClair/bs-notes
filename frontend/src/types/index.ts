@@ -50,6 +50,24 @@ export interface DictionaryItemCreate {
   letter: string;
 }
 
+export interface PostVisits {
+  id: string;
+  slug: string;
+  title: string;
+  /** Pessoas diferentes que abriram o artigo. */
+  visitors: number;
+  /** Total de vezes que ele foi aberto. */
+  views: number;
+}
+
+export interface VisitStats {
+  /** Dia do primeiro acesso registrado. */
+  since: string | null;
+  visitors: number;
+  views: number;
+  posts: PostVisits[];
+}
+
 export interface TagCreate {
   name: string;
 }

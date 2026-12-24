@@ -7,6 +7,7 @@ import PostList from "@/components/Admin/PostList";
 import PostPreview from "@/components/Admin/PostPreview";
 import TagManager from "@/components/Admin/TagManager";
 import DictionaryManager from "@/components/Admin/DictionaryManager";
+import VisitStats from "@/components/Admin/VisitStats";
 import { usePostDraft } from "@/components/Admin/usePostDraft";
 import { compressImage } from "@/utils/compressImage";
 import { indexLetter } from "@/utils/text";
@@ -22,9 +23,9 @@ interface AdminProps {
   onPermissionDenied: () => void;
 }
 
-type Tab = "posts" | "tags" | "dictionary";
+type Tab = "posts" | "tags" | "dictionary" | "visits";
 
-const TAB_LABELS: Record<Tab, string> = { posts: "Posts", tags: "Tags", dictionary: "Dicionário" };
+const TAB_LABELS: Record<Tab, string> = { posts: "Posts", tags: "Tags", dictionary: "Dicionário", visits: "Acessos" };
 
 export default function Admin({ token, tags, dictionaryItems, refreshData, showToast, onSessionExpired, onPermissionDenied }: AdminProps) {
   usePageTitle("Admin");
@@ -287,6 +288,8 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
           onDelete={handleDeleteTerm}
         />
       )}
+
+      {activeTab === "visits" && <VisitStats token={token} onError={handleError} />}
 
       {isPreviewOpen && (
         <PostPreview form={draft.form} tags={tags} dictionaryItems={dictionaryItems} onClose={() => setIsPreviewOpen(false)} />

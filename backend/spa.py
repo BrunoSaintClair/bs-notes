@@ -14,7 +14,7 @@ from config import SITE_URL
 from database import get_db
 
 # Rotas da API: um 404 nelas não deve cair no index.html do SPA
-API_PREFIXES = ("users", "posts", "tags", "dictionary", "feedback", "upload", "images", "health", "docs", "openapi.json", "redoc")
+API_PREFIXES = ("users", "posts", "tags", "dictionary", "feedback", "upload", "images", "visits", "health", "docs", "openapi.json", "redoc")
 
 SITE_NAME = "BS Notes"
 DEFAULT_DESCRIPTION = "Anotações, artigos e dicionário técnico sobre temas diversos."

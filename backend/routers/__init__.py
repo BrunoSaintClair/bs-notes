@@ -6,3 +6,4 @@ from .feedback import router as feedback_router
 from .uploads import router as uploads_router
 from .feeds import router as feeds_router
 from .images import router as images_router
+from .visits import router as visits_router
