@@ -72,6 +72,12 @@ export default function VisitStats({ token, onError }: VisitStatsProps) {
         </p>
       ) : (
         <div aria-busy={isLoading} className={`space-y-6 transition-opacity ${isLoading ? "opacity-50" : ""}`}>
+          <p className="text-sm text-gray-600 dark:text-gray-300">
+            {stats.since
+              ? `Os acessos só começaram a ser contados em ${formatDate(stats.since)}. Visitas anteriores a essa data não aparecem aqui.`
+              : "Nenhum acesso registrado ainda. A contagem começa agora: visitas anteriores não aparecem aqui."}
+          </p>
+
           <dl className="grid grid-cols-2 gap-4">
             <div className={CARD}>
               <dt className="text-sm text-gray-500 dark:text-gray-400">Pessoas no site</dt>
@@ -110,7 +116,6 @@ export default function VisitStats({ token, onError }: VisitStatsProps) {
           </div>
 
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            {stats.since ? `Contagem iniciada em ${formatDate(stats.since)}. ` : "Nenhum acesso registrado ainda. "}
             Cada navegador conta como uma pessoa. Robôs e navegadores em que você já entrou como admin ficam de fora.
           </p>
         </div>
