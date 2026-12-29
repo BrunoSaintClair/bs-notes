@@ -1,0 +1,138 @@
+name: CI & Deploy VPS
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    # Documentação não entra na imagem. Vale só para push: num PR, o check ficaria pendente.
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Um push novo cancela a execução anterior do mesmo PR. Na main cada execução tem grupo
+# próprio: nenhuma é cancelada no meio do deploy.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (Lint & Build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20 # a mesma do Dockerfile
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Checagem de tipos e build
+        run: npm run build
+
+  backend:
+    name: Backend (API com PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: bs_notes_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d bs_notes_test"
+          --health-interval 1s
+          --health-timeout 5s
+          --health-retries 50
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/bs_notes_test
+      JWT_SECRET: somente-para-o-ci-sem-valor-em-producao
+      GOOGLE_CLIENT_ID: ci
+      ADMIN_EMAIL: ci@example.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12' # a mesma do Dockerfile
+          cache: pip
+          cache-dependency-path: backend/requirements-prod.txt
+
+      - name: Instalar dependências
+        run: pip install --disable-pip-version-check -r requirements-prod.txt
+
+      # Sobe a API contra um banco vazio: valida imports, criação das tabelas e migrações
+      - name: Subir a API e consultar as rotas públicas
+        run: |
+          uvicorn main:app --port 8000 > /tmp/api.log 2>&1 &
+          trap 'cat /tmp/api.log' ERR
+          curl -fsS -o /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8000/health
+          for rota in /health /posts/ /tags/ /dictionary/ /rss.xml /sitemap.xml; do
+            echo "GET $rota"
+            curl -fsS -o /dev/null -m 10 "http://localhost:8000$rota"
+          done
+
+  deploy:
+    name: Deploy na VPS
+    needs: [frontend, backend]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Um deploy por vez na VPS
+    concurrency: deploy-vps
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          command_timeout: 25m
+          script: |
+            set -e
+            cd "$HOME/projects/bs-notes"
+
+            if [ ! -f .env ]; then
+              echo "::error::.env ausente na VPS. Crie-o a partir do .env.example com valores reais."
+              exit 1
+            fi
+
+            git fetch origin main
+            git reset --hard FETCH_HEAD
+
+            # Se o build falhar, o container atual continua no ar
+            docker compose up -d --build
+
+            for tentativa in $(seq 1 30); do
+              if docker exec bs_notes_app curl -fsS -m 5 http://localhost:8000/health; then
+                docker image prune -f
+                exit 0
+              fi
+              sleep 2
+            done
+
+            echo "::error::A aplicação não respondeu em /health depois do deploy."
+            docker compose logs --tail 50 app
+            exit 1
