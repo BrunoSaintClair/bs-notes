@@ -94,8 +94,8 @@
 /* A tipografia vem de .post-content, a mesma da página publicada */
 .ProseMirror {
   padding: 16px 18px;
-  min-height: 320px;
-  max-height: 70vh;
+  min-height: max(320px, 60vh);
+  max-height: max(320px, 70vh);
   overflow-y: auto;
   outline: none;
 }

@@ -229,7 +229,6 @@ function App() {
                   dictionaryItems={dictionaryItems}
                   refreshData={refreshData}
                   showToast={showToast}
-                  onLogout={handleLogout}
                   onSessionExpired={handleSessionExpired}
                   onPermissionDenied={handlePermissionDenied}
                 />
@@ -245,7 +244,7 @@ function App() {
         <Route path="*" element={<NotFound />} />
       </Routes>
 
-      <Footer />
+      <Footer onLogout={user ? handleLogout : undefined} />
 
       {toast && <Toast key={toast.id} message={toast.message} type={toast.type} onClose={closeToast} />}
     </div>
