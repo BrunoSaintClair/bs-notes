@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from google.auth.exceptions import TransportError
 from google.oauth2 import id_token
 from google.auth.transport import requests
 
@@ -10,6 +11,7 @@ import models
 import schemas
 from config import ADMIN_EMAIL, GOOGLE_CLIENT_ID, JWT_SECRET
 from database import get_db
+from monitoring import report_integration_failure
 
 router = APIRouter()
 
@@ -68,4 +70,10 @@ def login_with_google(request: schemas.GoogleLoginRequest, db: Session = Depends
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, 
             detail="Token google inválido ou expirado"
+        )
+    except TransportError as error:
+        report_integration_failure("google_login", "indisponivel", error)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Não foi possível falar com o Google. Tente entrar de novo em alguns minutos."
         )
