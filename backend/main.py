@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 import migrations
 import models
+from compression import AssetsGZipMiddleware
 from config import FRONTEND_URLS
 from database import engine, get_db
 from routers import (
@@ -39,6 +40,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(AssetsGZipMiddleware)
 
 app.include_router(users_router, prefix="/users", tags=["Users"])
 app.include_router(posts_router, prefix="/posts", tags=["Posts"])
