@@ -26,15 +26,15 @@ export default function PostPreview({ form, tags, dictionaryItems, onClose }: Po
       ref={ref}
       onClose={onClose}
       aria-label="Prévia do artigo"
-      className="m-auto w-[95%] max-w-[960px] h-[92vh] max-h-none rounded-xl bg-surface dark:bg-gray-950 text-on-surface dark:text-gray-100 border border-gray-200 dark:border-gray-800 shadow-2xl backdrop:bg-black/60"
+      className="dialog m-auto h-[92vh] max-h-none w-[95%] max-w-[960px] rounded-2xl bg-page text-ink"
     >
-      <div className="sticky top-0 z-50 flex items-center justify-between px-6 py-3 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+      <div className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-bar px-4 py-2.5 sm:px-6">
         <span className="text-sm font-semibold">Prévia: nada foi publicado ainda</span>
-        <button type="button" onClick={() => ref.current?.close()} className="text-sm font-semibold text-sky-blue cursor-pointer">
+        <button type="button" onClick={() => ref.current?.close()} className="btn">
           Fechar
         </button>
       </div>
-      <article className="max-w-[860px] mx-auto px-4 sm:px-6 py-10">
+      <article className="mx-auto max-w-[728px] px-4 py-8 sm:px-6">
         <Article
           title={form.title || "Sem título"}
           description={form.description}

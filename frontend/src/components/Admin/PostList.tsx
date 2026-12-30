@@ -1,93 +1,54 @@
 import { Link } from "react-router-dom";
-import { FaEdit, FaExternalLinkAlt, FaTrash } from "react-icons/fa";
+import { FiEdit2, FiExternalLink, FiTrash2 } from "react-icons/fi";
 import type { PostSummary } from "@/types";
-import { formatDate } from "@/utils/date";
+import Cover from "@/components/common/Cover";
+import PostMeta from "@/components/Blog/PostMeta";
 
 interface PostListProps {
   posts: PostSummary[];
+  /** Post aberto no formulário, destacado na lista. */
+  editingId: string | null;
   isLoading: boolean;
   onEdit: (post: PostSummary) => void;
   onDelete: (post: PostSummary) => void;
 }
 
-export default function PostList({ posts, isLoading, onEdit, onDelete }: PostListProps) {
+export default function PostList({ posts, editingId, isLoading, onEdit, onDelete }: PostListProps) {
   return (
-    <div className="bg-white dark:bg-gray-900 p-6 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800">
-      <h2 className="text-xl font-bold mb-6 text-gray-800 dark:text-gray-100">
-        Artigos ({posts.length})
-      </h2>
+    <section aria-labelledby="post-list-title" className="panel">
+      <h2 id="post-list-title" className="mb-2 text-lg font-bold tracking-tight">Artigos ({posts.length})</h2>
 
-      <div className="max-h-125 overflow-y-auto pr-2 custom-scrollbar">
-        {isLoading && posts.length === 0 ? (
-          <p className="text-gray-500 dark:text-gray-400 italic text-center py-8">
-            Carregando posts...
-          </p>
-        ) : posts.length === 0 ? (
-          <p className="text-gray-500 dark:text-gray-400 italic text-center py-8">
-            Nenhum post ainda.
-          </p>
-        ) : (
-          <ul className="space-y-4">
-            {posts.map((post: PostSummary) => (
-              <li
-                key={post.id}
-                className="flex gap-4 p-4 bg-gray-50 dark:bg-gray-800/50 rounded border border-gray-100 dark:border-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors group relative"
-              >
-                {post.image ? (
-                  <img src={post.image} alt="" loading="lazy" className="w-20 h-20 object-cover rounded bg-gray-200 dark:bg-gray-700 shrink-0" />
-                ) : (
-                  <div className="w-20 h-20 rounded bg-gray-200 dark:bg-gray-700 shrink-0" />
-                )}
-                <div className="flex-1 min-w-0 pr-28">
-                  <h3 className="text-md font-bold text-gray-900 dark:text-gray-100 leading-tight">
-                    {post.title}
-                    {post.is_public === false && (
-                      <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400 uppercase">
-                        Privado
-                      </span>
-                    )}
-                  </h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                    {formatDate(post.date)}
-                  </p>
-                  <div className="flex flex-wrap gap-1 mt-2">
-                    {post.tags.map(tag => (
-                      <span key={tag.id} className="text-[10px] font-bold uppercase text-blue-600 dark:text-sky-blue bg-blue-50 dark:bg-sky-blue/10 px-1.5 py-0.5 rounded">
-                        {tag.name}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="absolute top-2 right-2 flex gap-1">
-                  <Link
-                    to={`/post/${post.slug}`}
-                    className="text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 p-2 rounded-full transition-colors"
-                    title="Abrir post"
-                    aria-label="Abrir post"
-                  >
-                    <FaExternalLinkAlt />
-                  </Link>
-                  <button
-                    onClick={() => onEdit(post)}
-                    className="text-blue-500 hover:text-blue-700 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-gray-700 p-2 rounded-full transition-colors cursor-pointer"
-                    title="Editar post"
-                  >
-                    <FaEdit />
-                  </button>
-                  <button
-                    onClick={() => onDelete(post)}
-                    className="text-red-400 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-gray-700 p-2 rounded-full transition-colors cursor-pointer"
-                    title="Excluir post"
-                  >
-                    <FaTrash />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
+      {posts.length === 0 ? (
+        <p className="py-10 text-center text-muted">{isLoading ? "Carregando posts..." : "Nenhum post ainda."}</p>
+      ) : (
+        <ul className="-mr-2 max-h-[46rem] overflow-y-auto pr-2 [scrollbar-width:thin]">
+          {posts.map((post) => (
+            <li key={post.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
+              <div className="h-11 w-16 shrink-0 overflow-hidden rounded-lg max-sm:hidden">
+                <Cover post={post} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className={`mb-0.5 font-sans text-[0.9375rem] leading-snug font-semibold wrap-break-word ${post.id === editingId ? "text-accent" : ""}`}>
+                  {post.title}
+                </h3>
+                <PostMeta post={{ tags: post.tags, date: post.date }} />
+                {!post.is_public && <p className="text-[0.8125rem] font-semibold text-danger">Privado</p>}
+              </div>
+              <div className="flex shrink-0">
+                <Link to={`/post/${post.slug}`} className="icon-btn size-8" title="Abrir post" aria-label={`Abrir ${post.title}`}>
+                  <FiExternalLink aria-hidden="true" />
+                </Link>
+                <button type="button" onClick={() => onEdit(post)} className="icon-btn size-8" title="Editar post" aria-label={`Editar ${post.title}`}>
+                  <FiEdit2 aria-hidden="true" />
+                </button>
+                <button type="button" onClick={() => onDelete(post)} className="icon-btn size-8 hover:text-danger" title="Excluir post" aria-label={`Excluir ${post.title}`}>
+                  <FiTrash2 aria-hidden="true" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

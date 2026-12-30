@@ -11,6 +11,7 @@ import Toast from "@/components/Toast/Toast";
 import type { PostSummary, Tag, DictionaryItem, User } from "@/types";
 import { api } from "@/services/api";
 import ScrollManager from "@/components/common/ScrollManager";
+import Spinner from "@/components/common/Spinner";
 import NotFound from "@/components/common/NotFound";
 import { readCache, removeCache, writeCache } from "@/utils/storage";
 import { useVisitCounter } from "@/utils/useVisitCounter";
@@ -29,12 +30,10 @@ const REVALIDATE_AFTER_MS = 60_000;
 type ToastType = "error" | "success" | "warning" | "info";
 
 const LoadingScreen = () => (
-  <div className="flex-1 flex flex-col items-center justify-center p-8 animate-fade-in text-center">
-    <div className="w-12 h-12 border-4 border-sky-200 dark:border-sky-900 border-t-sky-500 dark:border-t-sky-500 rounded-full animate-spin mb-6 shadow-md"></div>
-    <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 font-heading">
-      Preparando tudo...
-    </h2>
-    <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md">
+  <div role="status" className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+    <Spinner />
+    <p className="mt-5 font-heading text-lg font-bold">Preparando tudo...</p>
+    <p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">
       O servidor back-end pode estar hibernando e iniciando no momento. Isso pode levar alguns segundos adicionais. Obrigado pela paciência!
     </p>
   </div>
@@ -64,11 +63,11 @@ function AdminLogin({ onLoginSuccess }: { onLoginSuccess: (user: User, token: st
   };
 
   return (
-    <div className="flex-1 flex items-center justify-center p-8">
-      <div className="flex flex-col items-center gap-6 animate-fade-in">
+    <main className="page-enter flex flex-1 items-center justify-center p-8">
+      <div className="flex flex-col items-center gap-6">
         <div className="text-center">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 font-heading">Área Administrativa</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">Faça login para continuar.</p>
+          <h1 className="text-2xl font-bold tracking-tight">Área administrativa</h1>
+          <p className="mt-1.5 text-sm text-muted">Faça login para continuar.</p>
         </div>
         <GoogleLogin
           onSuccess={handleGoogleSuccess}
@@ -77,9 +76,9 @@ function AdminLogin({ onLoginSuccess }: { onLoginSuccess: (user: User, token: st
           shape="rectangular"
           text="signin_with"
         />
-        {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -197,16 +196,16 @@ function App() {
   return (
     <div className="flex flex-col min-h-screen">
       <ScrollManager />
-      <Header user={user} onLogout={handleLogout} />
+      <Header user={user} />
 
       <Routes>
         <Route path="/" element={
           isLoading ? (
             <LoadingScreen />
           ) : loadFailed && posts.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center gap-4 text-sm">
-              <p className="text-red-500">Erro ao carregar os artigos.</p>
-              <button onClick={() => fetchPosts()} className="text-sky-blue font-medium cursor-pointer">Tentar novamente</button>
+            <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8">
+              <p className="text-danger">Erro ao carregar os artigos.</p>
+              <button type="button" onClick={() => fetchPosts()} className="btn">Tentar novamente</button>
             </div>
           ) : (
             <Blog key={location.state?.blogKey ?? "blog"} posts={posts} tags={tags} />
@@ -230,6 +229,7 @@ function App() {
                   dictionaryItems={dictionaryItems}
                   refreshData={refreshData}
                   showToast={showToast}
+                  onLogout={handleLogout}
                   onSessionExpired={handleSessionExpired}
                   onPermissionDenied={handlePermissionDenied}
                 />

@@ -1,138 +1,95 @@
-import { useState, useEffect, useRef } from "react";
-import { BiShareAlt, BiCopy, BiCheck } from "react-icons/bi";
+import { useEffect, useRef, useState } from "react";
 import { FaWhatsapp } from "react-icons/fa";
+import { FiCheck, FiLink, FiShare2 } from "react-icons/fi";
 
 interface ShareMenuProps {
   slug: string;
   postTitle: string;
+  /** Lado do botão em que o menu se alinha em telas largas. */
+  align?: "start" | "end";
 }
 
-export default function ShareMenu({ slug, postTitle }: ShareMenuProps) {
+const ITEM = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors duration-150 hover:bg-accent-soft";
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Sem HTTPS ou permissão, a API moderna não está disponível
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand("copy");
+    document.body.removeChild(textarea);
+  }
+}
+
+export default function ShareMenu({ slug, postTitle, align = "start" }: ShareMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const modalRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const timerRef = useRef(0);
   const shareUrl = `${window.location.origin}/post/${slug}`;
+
+  useEffect(() => () => clearTimeout(timerRef.current), []);
 
   useEffect(() => {
     if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsOpen(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setIsOpen(false);
+      buttonRef.current?.focus();
     };
-
-    document.addEventListener("keydown", handleKeyDown);
-    document.body.style.overflow = "hidden";
-
+    const onLeave = (e: Event) => {
+      if (!rootRef.current?.contains(e.target as Node)) setIsOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onLeave);
+    document.addEventListener("focusin", onLeave);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "";
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onLeave);
+      document.removeEventListener("focusin", onLeave);
     };
   }, [isOpen]);
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      const textarea = document.createElement("textarea");
-      textarea.value = shareUrl;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      document.body.removeChild(textarea);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
-  const handleWhatsApp = () => {
-    const text = `${postTitle} — ${shareUrl}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
-  };
-
-  const handleOverlayClick = (e: React.MouseEvent) => {
-    if (modalRef.current && !modalRef.current.contains(e.target as Node)) {
-      setIsOpen(false);
-    }
+    await copyText(shareUrl);
+    setCopied(true);
+    clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <>
-      <button
-        onClick={() => setIsOpen(true)}
-        className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200 cursor-pointer"
-        title="Compartilhar"
-      >
-        <BiShareAlt className="text-lg" />
+    <div ref={rootRef} className="relative">
+      <button ref={buttonRef} type="button" aria-expanded={isOpen} onClick={() => setIsOpen((open) => !open)} className="btn">
+        <FiShare2 aria-hidden="true" className="size-4" />
         Compartilhar
       </button>
 
-      {isOpen && (
-        <div
-          className="share-overlay"
-          onClick={handleOverlayClick}
+      <div
+        data-open={isOpen || undefined}
+        className={`popover-menu absolute top-full left-0 z-30 mt-1.5 w-48 origin-top-left rounded-xl border border-line bg-popover p-1.5 shadow-xl ${
+          align === "end" ? "sm:right-0 sm:left-auto sm:origin-top-right" : ""
+        }`}
+      >
+        <button type="button" onClick={handleCopy} className={ITEM}>
+          {copied ? <FiCheck aria-hidden="true" className="size-4 text-accent" /> : <FiLink aria-hidden="true" className="size-4 text-muted" />}
+          <span aria-live="polite">{copied ? "Link copiado" : "Copiar link"}</span>
+        </button>
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(`${postTitle} — ${shareUrl}`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => setIsOpen(false)}
+          className={ITEM}
         >
-          <div ref={modalRef} className="share-modal bg-white dark:bg-gray-900 shadow-[0_25px_50px_rgba(0,0,0,0.25)] dark:shadow-gray-900/50">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">Compartilhar</h3>
-              <button
-                onClick={() => setIsOpen(false)}
-                aria-label="Fechar"
-                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="flex items-center gap-5 mb-6">
-              <button
-                onClick={handleWhatsApp}
-                className="flex flex-col items-center gap-2 group cursor-pointer"
-                title="Compartilhar no WhatsApp"
-              >
-                <div className="w-14 h-14 rounded-full bg-[#25D366] flex items-center justify-center text-white text-2xl shadow-md group-hover:scale-110 transition-transform duration-200">
-                  <FaWhatsapp />
-                </div>
-                <span className="text-xs text-gray-600 dark:text-gray-400 font-medium">WhatsApp</span>
-              </button>
-
-              <button
-                onClick={handleCopy}
-                className="flex flex-col items-center gap-2 group cursor-pointer"
-                title="Copiar link"
-              >
-                <div className={`w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-md group-hover:scale-110 transition-all duration-200 ${
-                  copied
-                    ? "bg-green-500 text-white"
-                    : "bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-                }`}>
-                  {copied ? <BiCheck /> : <BiCopy />}
-                </div>
-                <span className="text-xs text-gray-600 dark:text-gray-400 font-medium">
-                  {copied ? "Copiado!" : "Copiar link"}
-                </span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 rounded-xl px-4 py-3">
-              <span className="flex-1 text-sm text-gray-600 dark:text-gray-300 truncate select-all">
-                {shareUrl}
-              </span>
-              <button
-                onClick={handleCopy}
-                className={`shrink-0 px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 cursor-pointer ${
-                  copied
-                    ? "bg-green-500 text-white"
-                    : "bg-blue-500 text-white hover:bg-blue-600"
-                }`}
-              >
-                {copied ? "Copiado!" : "Copiar"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+          <FaWhatsapp aria-hidden="true" className="size-4 text-muted" />
+          WhatsApp
+        </a>
+      </div>
+    </div>
   );
 }

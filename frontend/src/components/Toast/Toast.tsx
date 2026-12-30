@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { FiAlertTriangle, FiCheck, FiInfo, FiX, FiXCircle } from "react-icons/fi";
 
 interface ToastProps {
   message: string;
@@ -7,60 +8,43 @@ interface ToastProps {
   onClose: () => void;
 }
 
-export default function Toast({
-  message,
-  type = "error",
-  duration = 5000,
-  onClose,
-}: ToastProps) {
+const EXIT_MS = 200;
+
+const ICONS = {
+  error: <FiXCircle className="text-red-400 dark:text-red-600" />,
+  success: <FiCheck className="text-green-400 dark:text-green-700" />,
+  warning: <FiAlertTriangle className="text-amber-400 dark:text-amber-700" />,
+  info: <FiInfo className="text-sky-400 dark:text-sky-700" />,
+};
+
+export default function Toast({ message, type = "error", duration = 5000, onClose }: ToastProps) {
   const [isVisible, setIsVisible] = useState(false);
 
+  const dismiss = useCallback(() => {
+    setIsVisible(false);
+    setTimeout(onClose, EXIT_MS);
+  }, [onClose]);
+
   useEffect(() => {
-    requestAnimationFrame(() => setIsVisible(true));
-
-    const timer = setTimeout(() => {
-      setIsVisible(false);
-      setTimeout(onClose, 300);
-    }, duration);
-
-    return () => clearTimeout(timer);
-  }, [duration, onClose]);
-
-  const colors = {
-    error: "bg-red-600",
-    success: "bg-green-600",
-    warning: "bg-amber-500",
-    info: "bg-sky-600 dark:bg-sky-700 shadow-sky-500/20 hover:bg-sky-700 transition-colors",
-  };
-
-  const icons = {
-    error: "✕",
-    success: "✓",
-    warning: "⚠",
-    info: "✨",
-  };
+    const frame = requestAnimationFrame(() => setIsVisible(true));
+    const timer = setTimeout(dismiss, duration);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [duration, dismiss]);
 
   return (
     <div
-      role="status"
-      className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-3.5 rounded-lg shadow-lg text-white transition-all duration-300 ${colors[type]} ${
-        isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
-      }`}
+      role={type === "error" ? "alert" : "status"}
+      data-open={isVisible || undefined}
+      className="toast fixed top-20 right-4 left-4 z-50 flex items-center gap-3 rounded-xl bg-gray-900 py-2.5 pr-2 pl-4 text-sm font-medium text-white shadow-lg sm:left-auto sm:max-w-md dark:bg-gray-100 dark:text-gray-900"
     >
-      <span className="text-lg font-bold">{icons[type]}</span>
-      <span className="text-sm font-medium">{message}</span>
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          setIsVisible(false);
-          setTimeout(onClose, 300);
-        }}
-        className="ml-2 text-white/70 hover:text-white transition-colors cursor-pointer text-lg leading-none p-1"
-        aria-label="Fechar notificação"
-      >
-        ×
+      <span aria-hidden="true" className="shrink-0 text-lg">{ICONS[type]}</span>
+      <span className="flex-1">{message}</span>
+      <button type="button" onClick={dismiss} aria-label="Fechar notificação" className="shrink-0 rounded-lg p-2 opacity-70 transition-opacity hover:opacity-100">
+        <FiX aria-hidden="true" />
       </button>
     </div>
   );
 }
-
