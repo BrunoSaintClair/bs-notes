@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { VisitStats as Stats } from "@/types";
+import DailyVisitsChart from "@/components/Admin/DailyVisitsChart";
 import { api } from "@/services/api";
 import { formatDate } from "@/utils/date";
 
@@ -88,6 +89,16 @@ export default function VisitStats({ token, onError }: VisitStatsProps) {
               <dd className="text-3xl font-bold text-gray-900 dark:text-white mt-1">{format(stats.views)}</dd>
             </div>
           </dl>
+
+          {days !== 1 && stats.days.length > 1 && (
+            <div className={CARD}>
+              <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Pessoas por dia</h2>
+              {days === null && stats.days.length === 90 && (
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Últimos 90 dias</p>
+              )}
+              <DailyVisitsChart days={stats.days} />
+            </div>
+          )}
 
           <div className={CARD}>
             <h2 className="text-xl font-bold mb-4 text-gray-800 dark:text-gray-100">Por artigo</h2>

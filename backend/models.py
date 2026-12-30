@@ -81,6 +81,18 @@ class Visit(Base):
     post_id = Column(Uuid, ForeignKey('posts.id', ondelete='SET NULL'), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
 
+class Feedback(Base):
+    __tablename__ = 'feedbacks'
+
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    name = Column(String, nullable=False)
+    email = Column(String, nullable=False, default="")
+    message = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
+    read_at = Column(DateTime(timezone=True), nullable=True)
+    # "pending" (não tentou enviar ou não terminou), "sent" ou "failed"
+    email_status = Column(String, nullable=False, default="pending")
+
 class DictionaryItem(Base):
     __tablename__ = 'dictionary_items'
     

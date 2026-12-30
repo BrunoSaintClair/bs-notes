@@ -1,4 +1,4 @@
-import type { Post, PostSummary, Tag, DictionaryItem, User, PostCreate, TagCreate, DictionaryItemCreate, VisitStats } from "@/types";
+import type { Post, PostSummary, Tag, DictionaryItem, User, PostCreate, TagCreate, DictionaryItemCreate, VisitStats, Feedback, FeedbackPage } from "@/types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "";
 
@@ -209,6 +209,35 @@ export const api = {
       body: JSON.stringify(data),
     });
     await ensureOk(response, "Erro ao enviar feedback");
+  },
+
+  getFeedbacks: async (token: string, page: number, onlyUnread: boolean): Promise<FeedbackPage> => {
+    const response = await fetch(`${API_URL}/feedback/?page=${page}&only_unread=${onlyUnread}`, {
+      headers: getAuthHeaders(token),
+    });
+    checkAuth(response);
+    await ensureOk(response, "Erro ao carregar os feedbacks.");
+    return response.json();
+  },
+
+  setFeedbackRead: async (id: string, isRead: boolean, token: string): Promise<Feedback> => {
+    const response = await fetch(`${API_URL}/feedback/${id}`, {
+      method: "PATCH",
+      headers: getAuthHeaders(token),
+      body: JSON.stringify({ is_read: isRead }),
+    });
+    checkAuth(response);
+    await ensureOk(response, "Erro ao atualizar o feedback.");
+    return response.json();
+  },
+
+  deleteFeedback: async (id: string, token: string): Promise<void> => {
+    const response = await fetch(`${API_URL}/feedback/${id}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(token),
+    });
+    checkAuth(response);
+    await ensureOk(response, "Erro ao excluir o feedback.");
   },
 
   registerVisit: async (visitorId: string, path: string): Promise<void> => {
