@@ -6,10 +6,16 @@ const LINKS = [
   { label: "GitHub", href: "https://github.com/BrunoSaintClair", icon: FaGithub, external: true },
 ];
 
-const Footer = () => (
+/** `onLogout` só existe para quem está com a conta aberta. */
+const Footer = ({ onLogout }: { onLogout?: () => void }) => (
   <footer className="border-t border-line px-4 py-4 sm:px-6">
     <div className="mx-auto flex max-w-[1120px] items-center justify-between">
-      <p className="text-[0.8125rem] text-muted">&copy; {new Date().getFullYear()} Bruno Saint Clair.</p>
+      <div className="flex flex-wrap items-center gap-x-4 text-[0.8125rem] text-muted">
+        <p>&copy; {new Date().getFullYear()} Bruno Saint Clair.</p>
+        {onLogout && (
+          <button type="button" onClick={onLogout} className="py-1 transition-colors duration-150 hover:text-ink">Sair da conta</button>
+        )}
+      </div>
 
       <div className="flex">
         {LINKS.map(({ label, href, icon: Icon, external }) => (

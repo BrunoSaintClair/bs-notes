@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { PostSummary, Tag, DictionaryItem } from "@/types";
 import { api, AuthExpiredError, PermissionDeniedError } from "@/services/api";
 import ConfirmDialog, { type ConfirmOptions } from "@/components/common/ConfirmDialog";
@@ -22,7 +23,6 @@ interface AdminProps {
   dictionaryItems: DictionaryItem[];
   refreshData: () => Promise<void>;
   showToast: (message: string, type?: "error" | "success" | "warning" | "info") => void;
-  onLogout: () => void;
   onSessionExpired: () => void;
   onPermissionDenied: () => void;
 }
@@ -37,7 +37,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "visits", label: "Acessos" },
 ];
 
-export default function Admin({ token, tags, dictionaryItems, refreshData, showToast, onLogout, onSessionExpired, onPermissionDenied }: AdminProps) {
+export default function Admin({ token, tags, dictionaryItems, refreshData, showToast, onSessionExpired, onPermissionDenied }: AdminProps) {
   usePageTitle("Admin");
 
   const [adminPosts, setAdminPosts] = useState<PostSummary[]>([]);
@@ -46,6 +46,12 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
   const [confirm, setConfirm] = useState<ConfirmOptions | null>(null);
 
   const [unreadFeedbacks, setUnreadFeedbacks] = useState(0);
+
+  // Na URL, para o "voltar" do navegador levar do editor à lista
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isEditorOpen = searchParams.get("tela") === "editor";
+  const openEditor = () => setSearchParams({ tela: "editor" });
+  const closeEditor = () => setSearchParams({});
 
   const draft = usePostDraft();
   const [isSavingPost, setIsSavingPost] = useState(false);
@@ -108,14 +114,23 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
     }
   }, [token, handleError]);
 
-  const handleEditPost = (post: PostSummary) => guardDraft(async () => {
-    try {
-      draft.edit(await api.getPost(post.id, token));
-      window.scrollTo({ top: 0, behavior: scrollBehavior() });
-    } catch (error) {
-      handleError(error, "Erro ao abrir o post.");
-    }
+  const handleNewPost = () => guardDraft(() => {
+    draft.reset();
+    openEditor();
   });
+
+  const handleEditPost = (post: PostSummary) => {
+    // O rascunho já é deste post: continua de onde parou
+    if (draft.isDirty && draft.editingId === post.id) return openEditor();
+    guardDraft(async () => {
+      try {
+        draft.edit(await api.getPost(post.id, token));
+        openEditor();
+      } catch (error) {
+        handleError(error, "Erro ao abrir o post.");
+      }
+    });
+  };
 
   const handleSubmitPost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,6 +148,7 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
 
       showToast(draft.editingId ? "Post atualizado." : isPublic ? "Post publicado." : "Post salvo como privado.", "success");
       draft.reset();
+      closeEditor();
       await refreshAll();
     } catch (error) {
       handleError(error, "Erro ao salvar o post. Seu rascunho continua guardado.");
@@ -231,46 +247,67 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
     "Termo excluído.",
   );
 
-  return (
-    <main className="page-enter mx-auto w-full max-w-[1168px] flex-1 px-4 py-6 sm:px-6 md:py-10">
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <h1 className="page-title">Painel</h1>
-        <button type="button" onClick={onLogout} className="btn">Sair</button>
-      </div>
+  const dialogs = (
+    <>
+      {isPreviewOpen && (
+        <PostPreview form={draft.form} tags={tags} dictionaryItems={dictionaryItems} onClose={() => setIsPreviewOpen(false)} />
+      )}
+      {confirm && <ConfirmDialog {...confirm} onClose={() => setConfirm(null)} />}
+    </>
+  );
 
-      <div className="mb-5">
+  if (isEditorOpen) {
+    return (
+      <main key="editor" className="page-enter mx-auto w-full max-w-[1168px] flex-1 px-4 py-6 sm:px-6">
+        <PostForm
+          form={draft.form}
+          isEditing={draft.editingId !== null}
+          isDirty={draft.isDirty}
+          wasRecovered={draft.wasRecovered}
+          saveFailed={draft.saveFailed}
+          isSaving={isSavingPost}
+          availableTags={tags}
+          onChange={draft.update}
+          onUploadImage={handleUploadImage}
+          onPreview={() => setIsPreviewOpen(true)}
+          onSubmit={handleSubmitPost}
+          onClose={closeEditor}
+          onDiscard={() => guardDraft(() => {
+            draft.reset();
+            closeEditor();
+          })}
+        />
+        {dialogs}
+      </main>
+    );
+  }
+
+  return (
+    <main key="panel" className="page-enter mx-auto w-full max-w-[1168px] flex-1 px-4 py-6 sm:px-6 md:py-10">
+      <h1 className="page-title mb-4">Painel</h1>
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <SegmentedControl
           label="Seções do painel"
           options={TABS.map((tab) => tab.value === "feedbacks" ? { ...tab, badge: { count: unreadFeedbacks, label: "não lidos" } } : tab)}
           value={activeTab}
           onChange={setActiveTab}
         />
+        {activeTab === "posts" && <button type="button" onClick={handleNewPost} className="btn btn-primary">Novo post</button>}
       </div>
 
       {activeTab === "posts" && (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-6">
-          <PostForm
-            form={draft.form}
-            isEditing={draft.editingId !== null}
-            isDirty={draft.isDirty}
-            wasRecovered={draft.wasRecovered}
-            saveFailed={draft.saveFailed}
-            isSaving={isSavingPost}
-            availableTags={tags}
-            onChange={draft.update}
-            onUploadImage={handleUploadImage}
-            onPreview={() => setIsPreviewOpen(true)}
-            onSubmit={handleSubmitPost}
-            onCancel={() => guardDraft(draft.reset)}
-          />
-          <PostList
-            posts={adminPosts}
-            editingId={draft.editingId}
-            isLoading={isLoadingAdminPosts}
-            onEdit={handleEditPost}
-            onDelete={handleDeletePost}
-          />
-        </div>
+        <>
+          {draft.isDirty && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl bg-accent-soft px-4 py-3">
+              <p className="min-w-0 text-sm wrap-anywhere">
+                <span className="font-semibold">Rascunho não salvo:</span> {draft.form.title || "post sem título"}
+              </p>
+              <button type="button" onClick={openEditor} className="btn">Continuar rascunho</button>
+            </div>
+          )}
+          <PostList posts={adminPosts} isLoading={isLoadingAdminPosts} onEdit={handleEditPost} onDelete={handleDeletePost} />
+        </>
       )}
 
       {activeTab === "tags" && (
@@ -309,10 +346,7 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
 
       {activeTab === "visits" && <VisitStats token={token} onError={handleError} />}
 
-      {isPreviewOpen && (
-        <PostPreview form={draft.form} tags={tags} dictionaryItems={dictionaryItems} onClose={() => setIsPreviewOpen(false)} />
-      )}
-      {confirm && <ConfirmDialog {...confirm} onClose={() => setConfirm(null)} />}
+      {dialogs}
     </main>
   );
 }
