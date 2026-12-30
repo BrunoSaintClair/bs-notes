@@ -46,18 +46,28 @@ bs-notes/
 │   ├── models.py             # Modelos de banco de dados (SQLAlchemy)
 │   ├── routers/              # Rotas da API separadas por contexto
 │   ├── schemas.py            # Validações e tipagens de entrada/saída (Pydantic)
-│   ├── spa.py                # Entrega do frontend e meta tags de cada página
+│   ├── spa.py                # HTML das páginas, com as meta tags de cada uma
 │   ├── tests/                # Testes automatizados (pytest)
 │   ├── requirements-prod.txt # Dependências de execução (usadas na imagem Docker)
 │   └── requirements.txt      # Dependências de produção + ferramentas de desenvolvimento
 │
 └── frontend/                 # Interface
+    ├── nginx.conf.template   # Servidor do container bsnotes-front
     ├── package.json          # Configuração de dependências
     └── src/
         ├── App.tsx           # Ponto de entrada do Frontend/Rotas Base
         ├── components/       # Componentes React
         └── services/         # Serviços de chamadas HTTP (API)
 ```
+
+## 🐳 Containers em produção
+
+O `Dockerfile` da raiz gera duas imagens a partir do mesmo build:
+
+- **`bsnotes-front`** (Nginx, porta 80): recebe todas as requisições, entrega os arquivos estáticos e repassa o resto ao backend (`frontend/nginx.conf.template`).
+- **`bsnotes-back`** (FastAPI, porta 8000): API, RSS, sitemap e o HTML das páginas, que sai com o título e a prévia de cada artigo.
+
+No Nginx Proxy Manager, o destino é `bsnotes-front`, porta `80`.
 
 ## 🧪 Testes
 
@@ -73,4 +83,4 @@ TEST_DATABASE_URL=postgresql://usuario:senha@localhost:5432/bs_notes_test python
 
 Com `SENTRY_DSN` definido, o backend avisa o [Better Stack](https://betterstack.com) quando há um erro não tratado ou quando o Google (login) ou o Resend (e-mail) falham. Vão só o tipo do erro e as linhas do código: a mensagem do erro, os dados da requisição e os de visitantes ficam no servidor. Sem a variável, nada é enviado.
 
-Depois de configurar, envie um erro de teste com `docker exec bs_notes_app python monitoring.py`.
+Depois de configurar, envie um erro de teste com `docker exec bsnotes-back python monitoring.py`.

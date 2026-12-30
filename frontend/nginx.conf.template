@@ -1,0 +1,39 @@
+server {
+    listen 80;
+    # Porta do container antigo, só até o destino no Nginx Proxy Manager ser trocado.
+    listen 8000;
+
+    root /usr/share/nginx/html;
+
+    # O endereço numa variável faz o Nginx consultar o DNS de novo: o backend muda de IP a cada deploy.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+    set $backend ${BACKEND_URL};
+
+    # O limite das imagens é do backend, que devolve a mensagem certa.
+    client_max_body_size 25m;
+
+    # O Vite põe um hash no nome destes arquivos: o conteúdo de uma URL nunca muda.
+    # Só eles são comprimidos aqui: as respostas da API misturam dados privados com texto de
+    # quem pede, e comprimi-las facilitaria ataques como o BREACH.
+    location /assets/ {
+        gzip on;
+        gzip_vary on;
+        gzip_min_length 500;
+        gzip_types text/css application/javascript text/javascript;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        # Um arquivo de um deploy antigo precisa falhar, e não receber HTML no lugar.
+        try_files $uri =404;
+    }
+
+    # O que não é arquivo (páginas, API, RSS, sitemap e /health) vai para o backend.
+    location / {
+        try_files $uri @backend;
+    }
+
+    location @backend {
+        proxy_pass $backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_read_timeout 90s;
+    }
+}

@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 import migrations
 import models
 import monitoring
-from compression import AssetsGZipMiddleware
 from config import FRONTEND_URLS
 from database import engine, get_db
 from routers import (
@@ -44,8 +43,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.add_middleware(AssetsGZipMiddleware)
-
 app.include_router(users_router, prefix="/users", tags=["Users"])
 app.include_router(posts_router, prefix="/posts", tags=["Posts"])
 app.include_router(tags_router, prefix="/tags", tags=["Tags"])
@@ -65,10 +62,10 @@ def health_check(db: Session = Depends(get_db)):
         return JSONResponse(status_code=503, content={"status": "error", "Database": "Unavailable"})
     return {"status": "ok", "Database": "Connected"}
 
-# Servir Frontend se pasta static existir (gerada pelo estágio do frontend no Docker)
-static_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "static"))
-if os.path.exists(static_dir):
-    mount_spa(app, static_dir)
+# Entrega as páginas se o index.html do build do frontend estiver aqui (o Docker o copia)
+index_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "index.html")
+if os.path.exists(index_file):
+    mount_spa(app, index_file)
 else:
     @app.get("/")
     def read_root():
