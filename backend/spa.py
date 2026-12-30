@@ -1,12 +1,12 @@
-"""Serve o build do frontend, com título e prévia de compartilhamento de cada página.
+"""Monta o HTML das páginas, com título e prévia de compartilhamento de cada uma.
 
+Os demais arquivos do frontend são entregues pelo Nginx (frontend/nginx.conf.template).
 Robôs como o do WhatsApp não executam JavaScript: as meta tags precisam vir prontas no HTML."""
-import os
 import re
 from html import escape
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 import models
@@ -55,29 +55,16 @@ def page_meta(path: str, db: Session) -> tuple[str, int]:
     return render_meta("", SITE_NAME, DEFAULT_DESCRIPTION), 404
 
 
-def mount_spa(app: FastAPI, static_dir: str) -> None:
-    assets_dir = os.path.join(static_dir, "assets")
-    index_file = os.path.join(static_dir, "index.html")
+def mount_spa(app: FastAPI, index_file: str) -> None:
+    with open(index_file, encoding="utf-8") as f:
+        template = f.read()
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def serve_spa(full_path: str, db: Session = Depends(get_db)):
         if full_path.split("/", 1)[0] in API_PREFIXES:
             raise HTTPException(status_code=404, detail="Endpoint não encontrado")
 
-        safe_path = os.path.abspath(os.path.join(static_dir, full_path))
-        if os.path.commonpath([static_dir, safe_path]) == static_dir and os.path.isfile(safe_path):
-            # O Vite põe um hash no nome dos arquivos de assets/, então nunca mudam de conteúdo
-            if os.path.dirname(safe_path) == assets_dir:
-                return FileResponse(safe_path, headers={"Cache-Control": "public, max-age=31536000, immutable"})
-            if safe_path != index_file:
-                return FileResponse(safe_path)
-
-        # Um arquivo de um deploy antigo precisa falhar, e não receber HTML no lugar
-        if full_path.startswith("assets/") or not os.path.exists(index_file):
-            raise HTTPException(status_code=404, detail="Arquivo não encontrado")
-
         meta, status_code = page_meta(full_path.strip("/"), db)
-        with open(index_file, encoding="utf-8") as f:
-            html = META_BLOCK.sub(lambda _: meta, f.read(), count=1)
+        html = META_BLOCK.sub(lambda _: meta, template, count=1)
         # Sempre revalidado, para que um deploy novo não fique preso no cache do navegador
         return HTMLResponse(html, status_code=status_code, headers={"Cache-Control": "no-cache"})

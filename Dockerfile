@@ -1,5 +1,9 @@
+# Gera duas imagens do mesmo build do React (veja o "target" no docker-compose.yml):
+# - front: Nginx com os arquivos estáticos;
+# - back: API em FastAPI, que também monta o HTML das páginas e por isso leva o index.html.
+
 # ==========================================
-# Estágio 1: Build do Frontend (Vite + React)
+# Build do frontend (Vite + React)
 # ==========================================
 FROM node:20-alpine AS frontend-builder
 WORKDIR /app/frontend
@@ -18,30 +22,38 @@ COPY frontend/ ./
 RUN npm run build
 
 # ==========================================
-# Estágio 2: Backend Python + Frontend estático
+# Front: Nginx
 # ==========================================
-FROM python:3.12-slim
+FROM nginx:alpine AS front
+
+COPY --from=frontend-builder /app/frontend/dist /usr/share/nginx/html
+# As páginas vêm do backend, com título e prévia próprios. Sem este arquivo aqui,
+# o Nginx não tem como entregar a versão genérica por engano.
+RUN rm /usr/share/nginx/html/index.html
+
+COPY frontend/nginx.conf.template /etc/nginx/templates/default.conf.template
+
+# Faz a imagem do Nginx preencher NGINX_LOCAL_RESOLVERS com o DNS do Docker
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+
+EXPOSE 80
+
+# ==========================================
+# Back: FastAPI
+# ==========================================
+FROM python:3.12-slim AS back
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# curl é usado pelo healthcheck. As dependências Python têm wheels prontas,
-# então não é preciso instalar compilador nem headers do Postgres.
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
-
 COPY backend/requirements-prod.txt ./
 RUN pip install --no-cache-dir -r requirements-prod.txt
 
-# Copia código da aplicação backend
 COPY backend/ ./
-
-# Copia o build estático gerado no estágio 1 para a pasta static do FastAPI
-COPY --from=frontend-builder /app/frontend/dist /app/static
+COPY --from=frontend-builder /app/frontend/dist/index.html /app/static/index.html
 
 EXPOSE 8000
 
-# Inicia o servidor Uvicorn na porta 8000
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

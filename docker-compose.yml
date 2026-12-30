@@ -1,15 +1,14 @@
 services:
-  app:
+  bsnotes-back:
     build:
       context: .
-      dockerfile: Dockerfile
-      args:
+      target: back
+      args: &argumentos_do_frontend
         - VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
         - VITE_API_URL=${VITE_API_URL:-}
-    container_name: bs_notes_app
+    image: bsnotes-back:latest
+    container_name: bsnotes-back
     restart: unless-stopped
-    expose:
-      - "8000"
     environment:
       - DATABASE_URL=${DATABASE_URL}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
@@ -18,8 +17,49 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - SENTRY_DSN=${SENTRY_DSN:-}
+    healthcheck:
+      # /health consulta o banco
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    logging: &rotacao_de_logs
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     networks:
       - proxy
+
+  bsnotes-front:
+    build:
+      context: .
+      target: front
+      args: *argumentos_do_frontend
+    image: bsnotes-front:latest
+    container_name: bsnotes-front
+    restart: unless-stopped
+    environment:
+      - BACKEND_URL=http://bsnotes-back:8000
+    healthcheck:
+      # Um arquivo do próprio Nginx: o backend tem a verificação dele
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/favicon.png"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    logging: *rotacao_de_logs
+    depends_on:
+      bsnotes-back:
+        condition: service_healthy
+    networks:
+      proxy:
+        aliases:
+          # Nome antigo, só até o destino no Nginx Proxy Manager ser trocado.
+          - bs_notes_app
 
 networks:
   proxy:

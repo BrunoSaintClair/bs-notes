@@ -92,7 +92,7 @@ def report_integration_failure(integration: str, reason: str, cause: Exception |
 
 
 if __name__ == "__main__":
-    # Teste de envio: docker exec bs_notes_app python monitoring.py
+    # Teste de envio: docker exec bsnotes-back python monitoring.py
     if not SENTRY_DSN:
         sys.exit("SENTRY_DSN não está definido: nada foi enviado.")
     logging.basicConfig()
