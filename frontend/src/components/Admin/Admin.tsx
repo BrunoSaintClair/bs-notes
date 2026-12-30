@@ -7,6 +7,7 @@ import PostList from "@/components/Admin/PostList";
 import PostPreview from "@/components/Admin/PostPreview";
 import TagManager from "@/components/Admin/TagManager";
 import DictionaryManager from "@/components/Admin/DictionaryManager";
+import FeedbackList from "@/components/Admin/FeedbackList";
 import VisitStats from "@/components/Admin/VisitStats";
 import { usePostDraft } from "@/components/Admin/usePostDraft";
 import { compressImage } from "@/utils/compressImage";
@@ -23,9 +24,9 @@ interface AdminProps {
   onPermissionDenied: () => void;
 }
 
-type Tab = "posts" | "tags" | "dictionary" | "visits";
+type Tab = "posts" | "tags" | "dictionary" | "feedbacks" | "visits";
 
-const TAB_LABELS: Record<Tab, string> = { posts: "Posts", tags: "Tags", dictionary: "Dicionário", visits: "Acessos" };
+const TAB_LABELS: Record<Tab, string> = { posts: "Posts", tags: "Tags", dictionary: "Dicionário", feedbacks: "Feedbacks", visits: "Acessos" };
 
 export default function Admin({ token, tags, dictionaryItems, refreshData, showToast, onSessionExpired, onPermissionDenied }: AdminProps) {
   usePageTitle("Admin");
@@ -34,6 +35,8 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
   const [isLoadingAdminPosts, setIsLoadingAdminPosts] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>("posts");
   const [confirm, setConfirm] = useState<ConfirmOptions | null>(null);
+
+  const [unreadFeedbacks, setUnreadFeedbacks] = useState(0);
 
   const draft = usePostDraft();
   const [isSavingPost, setIsSavingPost] = useState(false);
@@ -68,6 +71,11 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
   useEffect(() => {
     fetchAdminPosts();
   }, [fetchAdminPosts]);
+
+  useEffect(() => {
+    // Só alimenta o número na aba: se falhar, a própria aba mostra o erro ao ser aberta
+    api.getFeedbacks(token, 1, true).then((page) => setUnreadFeedbacks(page.unread)).catch(() => {});
+  }, [token]);
 
   const refreshAll = () => Promise.all([refreshData(), fetchAdminPosts()]);
 
@@ -223,13 +231,18 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 transition-colors ${
+            className={`px-4 py-2 whitespace-nowrap transition-colors ${
               activeTab === tab
                 ? "font-bold text-blue-600 dark:text-sky-blue border-b-2 border-blue-600 dark:border-sky-blue"
                 : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 cursor-pointer"
             }`}
           >
             {TAB_LABELS[tab]}
+            {tab === "feedbacks" && unreadFeedbacks > 0 && (
+              <span className="relative ml-2 px-2 py-0.5 rounded-full bg-blue-600 text-white text-xs font-bold">
+                {unreadFeedbacks}<span className="sr-only"> não lidos</span>
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -287,6 +300,10 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
           onCancelEdit={() => fillTermForm(null)}
           onDelete={handleDeleteTerm}
         />
+      )}
+
+      {activeTab === "feedbacks" && (
+        <FeedbackList token={token} onError={handleError} onConfirm={setConfirm} onUnreadChange={setUnreadFeedbacks} />
       )}
 
       {activeTab === "visits" && <VisitStats token={token} onError={handleError} />}

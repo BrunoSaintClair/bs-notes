@@ -1,8 +1,8 @@
 import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from uuid import UUID
-from typing import List
+from typing import List, Literal
 
 class TagBase(BaseModel):
     name: str
@@ -78,6 +78,34 @@ class FeedbackCreate(BaseModel):
     email: str = Field(default="", max_length=200)
     message: str = Field(..., min_length=1, max_length=2000)
 
+    @field_validator("name", "email", "message", mode="before")
+    @classmethod
+    def remove_null_characters(cls, value):
+        """O PostgreSQL não aceita o caractere nulo em textos."""
+        return value.replace("\0", "") if isinstance(value, str) else value
+
+class FeedbackResponse(BaseModel):
+    id: UUID
+    name: str
+    email: str
+    message: str
+    created_at: datetime.datetime
+    read_at: datetime.datetime | None
+    email_status: Literal["pending", "sent", "failed"]
+    model_config = ConfigDict(from_attributes=True)
+
+class FeedbackPaginatedResponse(BaseModel):
+    items: List[FeedbackResponse]
+    # `total` segue o filtro. `unread` conta todos os não lidos
+    total: int
+    unread: int
+    page: int
+    size: int
+    pages: int
+
+class FeedbackUpdate(BaseModel):
+    is_read: bool
+
 class VisitCreate(BaseModel):
     visitor_id: UUID
     path: str = Field(..., max_length=500)
@@ -89,8 +117,15 @@ class PostVisits(BaseModel):
     visitors: int
     views: int
 
+class DayVisits(BaseModel):
+    day: datetime.date
+    visitors: int
+    views: int
+
 class VisitStats(BaseModel):
     since: datetime.date | None
     visitors: int
     views: int
+    # Um item por dia, inclusive os sem acesso. No máximo os últimos 90
+    days: List[DayVisits]
     posts: List[PostVisits]

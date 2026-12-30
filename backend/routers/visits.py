@@ -1,6 +1,7 @@
 """Contagem de acessos do blog. Não guarda IP, navegador nem qualquer dado pessoal: só um
 número aleatório criado no navegador de cada visitante."""
 import re
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy import Date, and_, cast, func, true
@@ -16,6 +17,7 @@ router = APIRouter()
 PAGES = ("", "dicionario", "sobre")
 BOTS = re.compile(r"bot|crawl|spider|slurp|headless|lighthouse|facebookexternalhit", re.I)
 TIMEZONE = "America/Sao_Paulo"
+CHART_DAYS = 90
 
 
 def local_day(moment):
@@ -42,6 +44,24 @@ def register(visit: schemas.VisitCreate, user_agent: str = Header(""), db: Sessi
     db.commit()
 
 
+def visits_per_day(db: Session, since, days: int | None) -> list[schemas.DayVisits]:
+    if not since:
+        return []
+    today = db.query(local_day(func.now())).scalar()
+    first = max(since, today - timedelta(days=min(days or CHART_DAYS, CHART_DAYS) - 1))
+    day = local_day(models.Visit.created_at)
+    counted = {
+        date: (visitors, views)
+        for date, visitors, views in db.query(
+            day, func.count(models.Visit.visitor_id.distinct()), func.count(models.Visit.id)
+        ).filter(day >= first).group_by(day)
+    }
+    return [
+        schemas.DayVisits(day=date, visitors=counted.get(date, (0, 0))[0], views=counted.get(date, (0, 0))[1])
+        for date in (first + timedelta(days=offset) for offset in range((today - first).days + 1))
+    ]
+
+
 @router.get("/stats", response_model=schemas.VisitStats)
 def stats(
     days: int | None = Query(default=None, ge=1, le=3650),
@@ -62,10 +82,12 @@ def stats(
         .having(models.Post.is_public.is_(True) | (views > 0))
         .order_by(visitors.desc(), views.desc(), models.Post.title)
     )
+    since = db.query(local_day(func.min(models.Visit.created_at))).scalar()
     return schemas.VisitStats(
-        since=db.query(local_day(func.min(models.Visit.created_at))).scalar(),
+        since=since,
         visitors=site[0],
         views=site[1],
+        days=visits_per_day(db, since, days),
         posts=[
             schemas.PostVisits(id=id, slug=slug, title=title, visitors=people, views=opens)
             for id, slug, title, people, opens in posts

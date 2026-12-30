@@ -104,6 +104,10 @@ export default function FeedbackForm() {
         </div>
       </div>
 
+      <p className="text-xs text-gray-500 dark:text-gray-400">
+        Seu nome, e-mail e mensagem ficam guardados para que eu possa ler e responder. Eles não aparecem no site.
+      </p>
+
       {status === "error" && (
         <div className="flex items-center gap-2 text-sm text-red-500 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/50 rounded-lg px-3 py-2 animate-fade-in">
           <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

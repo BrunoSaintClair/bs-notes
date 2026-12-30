@@ -26,7 +26,8 @@ Um blog pessoal e repositório de artigos criado com o intuito de compartilhar a
 - **Dicionário:** Termos e definições em ordem alfabética, destacados automaticamente nos artigos em que aparecem.
 - **Editor:** Imagens no texto, links, prévia e rascunho salvo automaticamente no navegador.
 - **Compartilhamento:** Prévia própria de cada artigo em redes sociais, RSS (`/rss.xml`) e sitemap (`/sitemap.xml`).
-- **Acessos:** O painel mostra quantas pessoas visitaram o site e cada artigo, sem serviços externos e sem guardar dados pessoais.
+- **Acessos:** O painel mostra quantas pessoas visitaram o site por dia e cada artigo, sem serviços externos e sem guardar dados pessoais.
+- **Feedbacks:** As mensagens dos visitantes ficam salvas no painel, com aviso por e-mail. Se o envio falhar, a mensagem não se perde.
 - **Painel de Administração:** Controle de acesso restrito para edição e deleção de conteúdos, escondido da interface pública.
 
 
