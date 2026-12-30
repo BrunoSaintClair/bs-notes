@@ -41,10 +41,12 @@ bs-notes/
 │   ├── dependencies.py       # Dependências de autenticação (verify_admin, etc)
 │   ├── main.py               # Ponto de entrada e configuração do app FastAPI
 │   ├── migrations.py         # Ajustes automáticos do banco ao iniciar
+│   ├── monitoring.py         # Envio de erros ao Better Stack, sem dados pessoais
 │   ├── models.py             # Modelos de banco de dados (SQLAlchemy)
 │   ├── routers/              # Rotas da API separadas por contexto
 │   ├── schemas.py            # Validações e tipagens de entrada/saída (Pydantic)
 │   ├── spa.py                # Entrega do frontend e meta tags de cada página
+│   ├── tests/                # Testes automatizados (pytest)
 │   ├── requirements-prod.txt # Dependências de execução (usadas na imagem Docker)
 │   └── requirements.txt      # Dependências de produção + ferramentas de desenvolvimento
 │
@@ -55,3 +57,19 @@ bs-notes/
         ├── components/       # Componentes React
         └── services/         # Serviços de chamadas HTTP (API)
 ```
+
+## 🧪 Testes
+
+Os testes do backend usam um PostgreSQL de verdade e **apagam os dados dele**. Use um banco separado:
+
+```bash
+cd backend
+pip install -r requirements.txt
+TEST_DATABASE_URL=postgresql://usuario:senha@localhost:5432/bs_notes_test python -m pytest
+```
+
+## 🚨 Monitoramento de erros
+
+Com `SENTRY_DSN` definido, o backend avisa o [Better Stack](https://betterstack.com) quando há um erro não tratado ou quando o Google (login) ou o Resend (e-mail) falham. Vão só o tipo do erro e as linhas do código: a mensagem do erro, os dados da requisição e os de visitantes ficam no servidor. Sem a variável, nada é enviado.
+
+Depois de configurar, envie um erro de teste com `docker exec bs_notes_app python monitoring.py`.

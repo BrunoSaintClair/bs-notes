@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 import migrations
 import models
+import monitoring
 from compression import AssetsGZipMiddleware
 from config import FRONTEND_URLS
 from database import engine, get_db
@@ -27,6 +28,8 @@ from routers import (
 from spa import mount_spa
 
 logger = logging.getLogger(__name__)
+
+monitoring.start()
 
 # Cria as tabelas no banco de dados automaticamente se ainda não existirem
 models.Base.metadata.create_all(bind=engine)

@@ -10,6 +10,7 @@ JWT_SECRET = os.getenv("JWT_SECRET")
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL")
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
 FRONTEND_URLS = [url.strip() for url in os.getenv("FRONTEND_URL", "").split(",") if url.strip()]
 
 # Endereço oficial do blog (o primeiro domínio), usado em RSS, sitemap e compartilhamento

@@ -77,7 +77,7 @@ jobs:
         with:
           python-version: '3.12' # a mesma do Dockerfile
           cache: pip
-          cache-dependency-path: backend/requirements-prod.txt
+          cache-dependency-path: backend/requirements*.txt
 
       - name: Instalar dependências
         run: pip install --disable-pip-version-check -r requirements-prod.txt
@@ -92,6 +92,14 @@ jobs:
             echo "GET $rota"
             curl -fsS -o /dev/null -m 10 "http://localhost:8000$rota"
           done
+
+      # Só agora, para que a etapa acima rode apenas com as dependências de produção
+      - name: Testes
+        env:
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+        run: |
+          pip install --disable-pip-version-check -r requirements.txt
+          python -m pytest -q
 
   deploy:
     name: Deploy na VPS

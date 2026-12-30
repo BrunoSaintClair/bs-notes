@@ -17,6 +17,7 @@ services:
       - ADMIN_EMAIL=${ADMIN_EMAIL}
       - JWT_SECRET=${JWT_SECRET}
       - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - SENTRY_DSN=${SENTRY_DSN:-}
     networks:
       - proxy
 

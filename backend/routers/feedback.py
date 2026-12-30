@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, status
 
 import schemas
 from config import ADMIN_EMAIL, RESEND_API_KEY
+from monitoring import report_integration_failure
 
 resend.api_key = RESEND_API_KEY
 
@@ -55,8 +56,8 @@ def send_feedback(feedback: schemas.FeedbackCreate):
 
     try:
         resend.Emails.send(params)
-    except Exception as e:
-        print(f"Erro ao enviar e-mail com Resend: {e}")
+    except Exception as error:
+        report_integration_failure("resend", "envio_falhou", error)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Erro ao enviar mensagem. Tente novamente mais tarde."

@@ -27,6 +27,7 @@ backend/.env*
 *.pyo
 *.pyd
 .pytest_cache
+backend/tests
 
 # Docker e Logs
 docker-compose*.yml
