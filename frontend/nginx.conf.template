@@ -1,7 +1,5 @@
 server {
     listen 80;
-    # Porta do container antigo, só até o destino no Nginx Proxy Manager ser trocado.
-    listen 8000;
 
     root /usr/share/nginx/html;
 
