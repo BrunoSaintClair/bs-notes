@@ -56,10 +56,7 @@ services:
       bsnotes-back:
         condition: service_healthy
     networks:
-      proxy:
-        aliases:
-          # Nome antigo, só até o destino no Nginx Proxy Manager ser trocado.
-          - bs_notes_app
+      - proxy
 
 networks:
   proxy:
