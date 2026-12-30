@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { FaTrash } from "react-icons/fa";
+import { FiTrash2 } from "react-icons/fi";
 import type { Feedback, FeedbackPage } from "@/types";
 import type { ConfirmOptions } from "@/components/common/ConfirmDialog";
+import SegmentedControl from "@/components/common/SegmentedControl";
 import { api } from "@/services/api";
 import { formatDateTime } from "@/utils/date";
 
@@ -13,11 +14,9 @@ interface FeedbackListProps {
 }
 
 const FILTERS = [
-  { label: "Todos", onlyUnread: false },
-  { label: "Não lidos", onlyUnread: true },
+  { label: "Todos", value: false },
+  { label: "Não lidos", value: true },
 ];
-
-const BUTTON = "text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer";
 
 const replyLink = (feedback: Feedback) =>
   `mailto:${encodeURIComponent(feedback.email)}?subject=${encodeURIComponent("Seu feedback no BS Notes")}`;
@@ -92,53 +91,33 @@ export default function FeedbackList({ token, onError, onConfirm, onUnreadChange
   });
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div role="group" aria-label="Filtro" className="flex flex-wrap gap-2">
-        {FILTERS.map((filter) => (
-          <button
-            key={filter.label}
-            onClick={() => changeFilter(filter.onlyUnread)}
-            aria-pressed={filter.onlyUnread === onlyUnread}
-            className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors cursor-pointer ${
-              filter.onlyUnread === onlyUnread
-                ? "bg-blue-600 text-white"
-                : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
-            }`}
-          >
-            {filter.label}
-          </button>
-        ))}
-      </div>
+    <div>
+      <SegmentedControl label="Filtro" options={FILTERS} value={onlyUnread} onChange={changeFilter} />
 
       {!data ? (
-        <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-          <p className="italic">{isLoading ? "Carregando feedbacks..." : "Não foi possível carregar os feedbacks."}</p>
-          {!isLoading && <button onClick={reload} className={`${BUTTON} mt-3 underline`}>Tentar de novo</button>}
+        <div className="py-12 text-center text-muted">
+          <p>{isLoading ? "Carregando feedbacks..." : "Não foi possível carregar os feedbacks."}</p>
+          {!isLoading && <button type="button" onClick={reload} className="btn mt-4">Tentar de novo</button>}
         </div>
       ) : data.items.length === 0 ? (
-        <p className="text-gray-500 dark:text-gray-400 italic text-center py-8">
+        <p className="py-12 text-center text-muted">
           {onlyUnread ? "Nenhum feedback para ler." : "Nenhum feedback recebido ainda. Mensagens anteriores a esta aba estão só no seu e-mail."}
         </p>
       ) : (
-        <ul aria-busy={isLoading} className={`space-y-4 transition-opacity ${isLoading ? "opacity-50" : ""}`}>
+        <ul aria-busy={isLoading} className={`mt-4 transition-opacity duration-150 ${isLoading ? "opacity-50" : ""}`}>
           {data.items.map((feedback) => (
-            <li
-              key={feedback.id}
-              className={`bg-white dark:bg-gray-900 p-6 rounded-lg shadow-sm border border-l-4 border-gray-200 dark:border-gray-800 ${
-                feedback.read_at ? "" : "border-l-blue-600 dark:border-l-sky-blue"
-              }`}
-            >
+            <li key={feedback.id} className="border-t border-line py-5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h2 className={`wrap-anywhere text-gray-900 dark:text-white ${feedback.read_at ? "font-medium" : "font-bold"}`}>
+                <h2 className={`wrap-anywhere ${feedback.read_at ? "font-medium" : "font-bold"}`}>
                   {feedback.name}
-                  {!feedback.read_at && <span className="ml-2 text-xs font-bold text-blue-600 dark:text-sky-400">Não lido</span>}
+                  {!feedback.read_at && (
+                    <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 font-sans text-xs font-semibold whitespace-nowrap text-accent">Não lido</span>
+                  )}
                 </h2>
-                <time dateTime={feedback.created_at} className="text-sm text-gray-500 dark:text-gray-400">
-                  {formatDateTime(feedback.created_at)}
-                </time>
+                <time dateTime={feedback.created_at} className="text-sm text-muted tabular-nums">{formatDateTime(feedback.created_at)}</time>
               </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 wrap-anywhere">{feedback.email || "E-mail não informado"}</p>
-              <p className="mt-3 text-gray-800 dark:text-gray-200 whitespace-pre-wrap wrap-anywhere">{feedback.message}</p>
+              <p className="text-sm text-muted wrap-anywhere">{feedback.email || "E-mail não informado"}</p>
+              <p className="mt-3 max-w-3xl leading-relaxed whitespace-pre-wrap text-prose wrap-anywhere">{feedback.message}</p>
               {feedback.email_status !== "sent" && (
                 <p className="mt-3 text-sm text-amber-700 dark:text-amber-400">
                   {feedback.email_status === "failed"
@@ -146,18 +125,19 @@ export default function FeedbackList({ token, onError, onConfirm, onUnreadChange
                     : "O aviso por e-mail não foi enviado: esta mensagem está só aqui."}
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-5 mt-4">
-                {feedback.email && <a href={replyLink(feedback)} className={BUTTON}>Responder</a>}
-                <button onClick={() => toggleRead(feedback)} className={BUTTON}>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {feedback.email && <a href={replyLink(feedback)} className="btn">Responder</a>}
+                <button type="button" onClick={() => toggleRead(feedback)} className="btn">
                   {feedback.read_at ? "Marcar como não lido" : "Marcar como lido"}
                 </button>
                 <button
+                  type="button"
                   onClick={() => confirmDelete(feedback)}
-                  className="ml-auto text-red-400 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-gray-700 p-2 rounded-full transition-colors cursor-pointer"
+                  className="icon-btn ml-auto hover:text-danger"
                   title="Excluir feedback"
                   aria-label={`Excluir o feedback de ${feedback.name}`}
                 >
-                  <FaTrash />
+                  <FiTrash2 aria-hidden="true" />
                 </button>
               </div>
             </li>
@@ -166,10 +146,10 @@ export default function FeedbackList({ token, onError, onConfirm, onUnreadChange
       )}
 
       {data && data.pages > 1 && (
-        <nav aria-label="Páginas de feedbacks" className="flex items-center justify-center gap-6">
-          <button onClick={() => changePage(page - 1)} disabled={page <= 1 || isLoading} className={BUTTON}>Anterior</button>
-          <span className="text-sm text-gray-500 dark:text-gray-400 tabular-nums">Página {data.page} de {data.pages}</span>
-          <button onClick={() => changePage(page + 1)} disabled={page >= data.pages || isLoading} className={BUTTON}>Próxima</button>
+        <nav aria-label="Páginas de feedbacks" className="mt-4 flex items-center justify-center gap-4">
+          <button type="button" onClick={() => changePage(page - 1)} disabled={page <= 1 || isLoading} className="btn">Anterior</button>
+          <span className="text-sm text-muted tabular-nums">Página {data.page} de {data.pages}</span>
+          <button type="button" onClick={() => changePage(page + 1)} disabled={page >= data.pages || isLoading} className="btn">Próxima</button>
         </nav>
       )}
     </div>

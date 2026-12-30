@@ -118,7 +118,7 @@ export default function RichTextEditor({ content, onContentChange, onUploadImage
     editorProps: {
       attributes: {
         // Mesma tipografia da página publicada
-        class: "ProseMirror post-content text-gray-700 dark:text-gray-300",
+        class: "ProseMirror post-content",
         "aria-label": "Conteúdo do artigo",
       },
       handlePaste: (_view, event) => {

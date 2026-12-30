@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import type { DictionaryItem, Tag } from "@/types";
 import ArticleContent from "@/components/Blog/ArticleContent";
 import { prepareArticle, type Heading } from "@/utils/articleHtml";
-import { formatDate } from "@/utils/date";
+import PostMeta from "@/components/Blog/PostMeta";
+import { scrollBehavior } from "@/utils/motion";
 
 interface ArticleProps {
   title: string;
@@ -13,7 +14,7 @@ interface ArticleProps {
   tags: Tag[];
   readingMinutes?: number;
   dictionaryItems: DictionaryItem[];
-  /** Botões exibidos logo abaixo da data. */
+  /** Botões exibidos ao lado da data. */
   actions?: React.ReactNode;
 }
 
@@ -22,19 +23,19 @@ function TableOfContents({ headings }: { headings: Heading[] }) {
 
   const goTo = (e: React.MouseEvent, id: string) => {
     e.preventDefault();
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    document.getElementById(id)?.scrollIntoView({ behavior: scrollBehavior() });
     window.history.replaceState(window.history.state, "", `#${id}`);
   };
 
   return (
-    <nav aria-label="Sumário" className="mb-12 rounded-xl border border-gray-200 dark:border-gray-800 bg-white/60 dark:bg-gray-900/40 p-5">
+    <nav aria-label="Sumário" className="mb-8 border-y border-line py-3.5 text-[0.9375rem]">
       {/* Sumários longos começam fechados para não empurrar o texto para baixo */}
       <details open={headings.length <= 10}>
-        <summary className="text-sm font-bold text-gray-900 dark:text-white font-heading cursor-pointer">Neste artigo</summary>
-        <ul className="mt-3 space-y-2">
+        <summary className="cursor-pointer font-semibold">Neste artigo</summary>
+        <ul className="mt-1">
           {headings.map((h) => (
-            <li key={h.id} style={{ paddingLeft: `${(h.level - topLevel) * 1}rem` }}>
-              <a href={`#${h.id}`} onClick={(e) => goTo(e, h.id)} className="text-sm text-gray-500 dark:text-gray-400 hover:text-sky-blue dark:hover:text-sky-blue transition-colors">
+            <li key={h.id} style={{ paddingLeft: `${h.level - topLevel}rem` }}>
+              <a href={`#${h.id}`} onClick={(e) => goTo(e, h.id)} className="block py-1 text-muted transition-colors duration-150 hover:text-accent">
                 {h.text}
               </a>
             </li>
@@ -54,48 +55,22 @@ export default function Article({
 
   return (
     <>
-      <header className="mb-12 animate-fade-in-up">
-        <div className="flex flex-wrap items-center gap-3 mb-5">
-          {tags.map((tag) => (
-            <span
-              key={tag.id}
-              className="text-[11px] font-semibold uppercase text-sky-blue tracking-widest bg-sky-blue/8 dark:bg-sky-blue/15 px-3 py-1.5 rounded-full"
-            >
-              {tag.name}
-            </span>
-          ))}
+      <header className="mb-7">
+        <h1 className="page-title wrap-break-word">{title}</h1>
+        <p className="mt-3.5 text-lg leading-normal text-muted">{description}</p>
+        <div className="mt-5 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <PostMeta post={{ tags, date, reading_minutes: readingMinutes }} verbose />
+          {actions}
         </div>
-
-        <h1 className="text-3xl sm:text-4xl md:text-[2.75rem] font-extrabold text-gray-900 dark:text-white mb-5 leading-[1.1] tracking-tight font-heading wrap-break-word">
-          {title}
-        </h1>
-
-        <div className="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400 font-medium mb-8">
-          <span>{formatDate(date)}</span>
-          {readingMinutes && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>{readingMinutes} min de leitura</span>
-            </>
-          )}
-        </div>
-
-        {actions && <div className="mb-8">{actions}</div>}
-
-        <p className="text-base md:text-lg text-gray-500 dark:text-gray-400 leading-relaxed max-w-2xl border-l-4 border-sky-blue pl-5 py-1">
-          {description}
-        </p>
       </header>
 
       {image && image !== failedImage && (
-        <div className="w-full mb-14 rounded-xl overflow-hidden animate-fade-in-up-delay-1">
-          <img
-            src={image}
-            alt=""
-            className="w-full h-auto max-h-[480px] object-cover rounded-xl"
-            onError={() => setFailedImage(image)}
-          />
-        </div>
+        <img
+          src={image}
+          alt=""
+          className="mb-8 max-h-[420px] w-full rounded-[14px] object-cover"
+          onError={() => setFailedImage(image)}
+        />
       )}
 
       {headings.length >= 3 && <TableOfContents headings={headings} />}

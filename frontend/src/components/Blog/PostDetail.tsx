@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { FiArrowLeft } from "react-icons/fi";
 import type { DictionaryItem, Post, PostSummary } from "@/types";
 import { api, AuthExpiredError, NotFoundError, PermissionDeniedError } from "@/services/api";
 import Article from "@/components/Blog/Article";
 import ShareMenu from "@/components/Blog/ShareMenu";
+import PostMeta from "@/components/Blog/PostMeta";
+import Cover from "@/components/common/Cover";
+import Spinner from "@/components/common/Spinner";
 import NotFound from "@/components/common/NotFound";
 import { articleCache } from "@/utils/articleCache";
-import { formatDate } from "@/utils/date";
 import { usePageTitle } from "@/utils/usePageTitle";
 
 interface PostDetailProps {
@@ -25,7 +28,7 @@ function ReadingProgressBar() {
       const scrollTop = window.scrollY;
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       if (docHeight > 0) {
-        setReadingProgress(Math.min((scrollTop / docHeight) * 100, 100));
+        setReadingProgress(Math.min(scrollTop / docHeight, 1));
       }
     };
 
@@ -33,7 +36,7 @@ function ReadingProgressBar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  return <div className="reading-progress" style={{ width: `${readingProgress}%` }} />;
+  return <div className="reading-progress" style={{ transform: `scaleX(${readingProgress})` }} />;
 }
 
 function RelatedPosts({ post, posts }: { post: Post; posts: PostSummary[] }) {
@@ -51,19 +54,19 @@ function RelatedPosts({ post, posts }: { post: Post; posts: PostSummary[] }) {
   if (related.length === 0) return null;
 
   return (
-    <section aria-labelledby="related-title" className="mt-14">
-      <h2 id="related-title" className="text-xl font-bold text-gray-900 dark:text-white font-heading mb-5">Leia também</h2>
-      <ul className="grid gap-4 sm:grid-cols-3">
+    <section aria-labelledby="related-title" className="mt-10 border-t border-line pt-7">
+      <h2 id="related-title" className="mb-4 text-xl font-bold tracking-[-0.02em]">Artigos relacionados</h2>
+      <ul className="grid gap-5 sm:grid-cols-3">
         {related.map((p) => (
           <li key={p.id}>
-            <Link
-              to={`/post/${p.slug}`}
-              className="block h-full p-4 rounded-xl border border-gray-200 dark:border-gray-800 hover:border-sky-blue dark:hover:border-sky-blue transition-colors"
-            >
-              <span className="block font-semibold text-gray-900 dark:text-white leading-snug mb-2">{p.title}</span>
-              <span className="text-xs text-gray-500 dark:text-gray-400">
-                {formatDate(p.date)} · {p.reading_minutes} min
-              </span>
+            <Link to={`/post/${p.slug}`} className="press group flex items-start gap-3.5 sm:block">
+              <div className="size-16 shrink-0 overflow-hidden rounded-[10px] sm:h-24 sm:w-full">
+                <Cover post={p} className="zoom-on-hover transition-transform duration-[260ms] ease-out group-hover:scale-[1.03]" />
+              </div>
+              <div>
+                <h3 className="mb-1 text-[0.9375rem] leading-snug font-bold transition-colors duration-150 group-hover:text-accent sm:mt-2.5">{p.title}</h3>
+                <PostMeta post={p} />
+              </div>
             </Link>
           </li>
         ))}
@@ -80,12 +83,11 @@ function BackButton() {
 
   return (
     <button
+      type="button"
       onClick={() => (cameFromBlog ? navigate(-1) : navigate("/"))}
-      className="text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-10 inline-flex items-center gap-2 text-sm font-medium transition-colors cursor-pointer animate-fade-in"
+      className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
     >
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-      </svg>
+      <FiArrowLeft aria-hidden="true" />
       Voltar
     </button>
   );
@@ -144,18 +146,14 @@ function PostPage({ postRef, posts, dictionaryItems, adminToken }: PostDetailPro
 
   if (!post) {
     return error ? (
-      <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-4">
-        <p className="text-red-500 text-sm">Erro ao carregar o artigo.</p>
-        <button onClick={() => window.location.reload()} className="text-sky-blue text-sm font-medium cursor-pointer">
-          Tentar novamente
-        </button>
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+        <p className="text-danger">Erro ao carregar o artigo.</p>
+        <button type="button" onClick={() => window.location.reload()} className="btn">Tentar novamente</button>
       </div>
     ) : (
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="flex items-center gap-3 text-gray-400 dark:text-gray-500">
-          <div className="w-5 h-5 border-2 border-gray-300 dark:border-gray-600 border-t-sky-blue rounded-full animate-spin" />
-          <span className="text-sm font-medium">Carregando artigo...</span>
-        </div>
+      <div role="status" className="flex flex-1 items-center justify-center gap-3 p-8 text-sm text-muted">
+        <Spinner />
+        Carregando artigo...
       </div>
     );
   }
@@ -164,11 +162,11 @@ function PostPage({ postRef, posts, dictionaryItems, adminToken }: PostDetailPro
     <>
       <ReadingProgressBar />
 
-      <main className="flex-1 w-full max-w-[720px] lg:max-w-[860px] mx-auto px-4 sm:px-6 py-10 md:py-16 shrink-0">
+      <main className="page-enter mx-auto w-full max-w-[728px] flex-1 px-4 py-6 sm:px-6 md:py-10">
         <BackButton />
 
         {!post.is_public && (
-          <p className="mb-8 px-4 py-3 rounded-lg text-sm bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50">
+          <p className="mb-6 rounded-[10px] bg-amber-100 px-4 py-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
             Este post é privado: só você consegue vê-lo.
           </p>
         )}
@@ -183,12 +181,12 @@ function PostPage({ postRef, posts, dictionaryItems, adminToken }: PostDetailPro
             tags={post.tags}
             readingMinutes={post.reading_minutes}
             dictionaryItems={dictionaryItems}
-            actions={post.is_public && <ShareMenu slug={post.slug} postTitle={post.title} />}
+            actions={post.is_public && <ShareMenu slug={post.slug} postTitle={post.title} align="end" />}
           />
         </article>
 
         {post.is_public && (
-          <div className="mt-12 pt-8 border-t border-gray-200 dark:border-gray-800">
+          <div className="mt-10">
             <ShareMenu slug={post.slug} postTitle={post.title} />
           </div>
         )}

@@ -1,64 +1,21 @@
 import { Link } from "react-router-dom";
 import type { PostSummary } from "@/types";
-import { formatDate } from "@/utils/date";
+import Cover from "@/components/common/Cover";
+import PostMeta from "@/components/Blog/PostMeta";
 
-interface HeroSectionProps {
-  post: PostSummary;
-}
-
-export default function HeroSection({ post }: HeroSectionProps) {
+/** Artigo mais recente, em destaque no topo da home. */
+export default function HeroSection({ post }: { post: PostSummary }) {
   return (
-    <section className="relative mb-16 md:mb-24 animate-fade-in-up">
-      {/* Featured article card */}
-      <Link
-        to={`/post/${post.slug}`}
-        className="group block relative overflow-hidden rounded-2xl bg-gray-950 isolate transform-gpu"
-        style={{ WebkitMaskImage: '-webkit-radial-gradient(white, black)' }}
-      >
-        {/* Image */}
-        <div className="relative h-[320px] sm:h-[400px] md:h-[480px] overflow-hidden rounded-2xl">
-          {post.image ? (
-            <img
-              src={post.image}
-              alt=""
-              className="w-full h-full object-cover rounded-2xl transition-transform duration-700 group-hover:scale-105"
-            />
-          ) : (
-            <div className="w-full h-full rounded-2xl bg-linear-to-br from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-900" />
-          )}
-          {/* Gradient overlay */}
-          <div className="absolute inset-0 bg-linear-to-t from-gray-950/90 via-gray-950/40 to-transparent" />
-        </div>
+    <Link to={`/post/${post.slug}`} className="press group relative mb-10 block h-[340px] overflow-hidden rounded-2xl bg-gray-950 md:h-[380px]">
+      {/* Sem imagem, o degradê sobre o fundo escuro já basta */}
+      {post.image && <Cover post={post} lazy={false} className="zoom-on-hover transition-transform duration-[260ms] ease-out group-hover:scale-[1.03]" />}
+      <div className="absolute inset-0 bg-linear-to-t from-gray-950/95 from-10% via-gray-950/65 via-40% to-transparent to-80%" />
 
-        {/* Content over image */}
-        <div className="absolute bottom-0 left-0 right-0 p-6 sm:p-8 md:p-10">
-          <div className="flex items-center gap-3 mb-4">
-            {post.tags.length > 0 && (
-              <span className="text-[11px] font-semibold uppercase tracking-widest text-white bg-sky-500/90 backdrop-blur-sm px-3 py-1 rounded-full shadow-xs">
-                {post.tags[0].name}
-              </span>
-            )}
-            <span className="text-[11px] font-medium uppercase tracking-widest text-gray-300">
-              {formatDate(post.date)} · {post.reading_minutes} min
-            </span>
-          </div>
-
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-white leading-tight tracking-tight font-heading mb-3 max-w-3xl">
-            {post.title}
-          </h2>
-
-          <p className="text-gray-300 text-sm sm:text-base leading-relaxed max-w-2xl mb-5 line-clamp-2">
-            {post.description}
-          </p>
-
-          <div className="inline-flex items-center gap-2 text-white text-sm font-semibold group-hover:gap-3 transition-all duration-300">
-            Ler artigo
-            <svg className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-            </svg>
-          </div>
-        </div>
-      </Link>
-    </section>
+      <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-8">
+        <h2 className="mb-2.5 max-w-3xl text-2xl leading-[1.12] font-extrabold tracking-[-0.03em] sm:text-[2rem] md:text-4xl">{post.title}</h2>
+        <p className="mb-3 line-clamp-3 max-w-2xl text-[0.9375rem] leading-relaxed text-gray-200 sm:line-clamp-2 sm:text-base">{post.description}</p>
+        <PostMeta post={post} className="text-gray-300" />
+      </div>
+    </Link>
   );
 }

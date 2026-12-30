@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { FaEdit, FaEye, FaPlus } from "react-icons/fa";
+import { useRef, useState } from "react";
 import type { Tag } from "@/types";
 import RichTextEditor from "@/components/Admin/RichTextEditor";
+import Switch from "@/components/common/Switch";
 import type { PostFormData } from "@/components/Admin/usePostDraft";
 
 interface PostFormProps {
@@ -24,6 +24,7 @@ export default function PostForm({
   onChange, onUploadImage, onPreview, onSubmit, onCancel,
 }: PostFormProps) {
   const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const coverInputRef = useRef<HTMLInputElement>(null);
   const isLoading = isSaving || isUploadingCover;
 
   const toggleTag = (id: string) =>
@@ -41,30 +42,24 @@ export default function PostForm({
   };
 
   return (
-    <div className="bg-white dark:bg-gray-900 p-6 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 h-fit">
-      <h2 className="text-xl font-bold mb-6 text-gray-800 dark:text-gray-100 flex items-center gap-2">
-        {isEditing ? (
-          <><FaEdit className="text-sm" /> Editar Post</>
-        ) : (
-          <><FaPlus className="text-sm" /> Novo Post</>
-        )}
-      </h2>
+    <section aria-labelledby="post-form-title" className="panel">
+      <h2 id="post-form-title" className="mb-5 text-lg font-bold tracking-tight">{isEditing ? "Editar post" : "Novo post"}</h2>
 
       {wasRecovered && isDirty && (
-        <p className="mb-4 px-3 py-2 rounded text-sm bg-sky-50 dark:bg-sky-900/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800/50">
+        <p className="mb-4 rounded-[10px] bg-accent-soft px-3.5 py-2.5 text-sm text-accent">
           Recuperamos o rascunho que você não chegou a salvar.
         </p>
       )}
 
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
-
+      <form onSubmit={onSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Título</label>
+          <label htmlFor="post-title" className="label">Título</label>
           <input
+            id="post-title"
             type="text"
             value={form.title}
             onChange={(e) => onChange({ title: e.target.value })}
-            className="w-full p-2 bg-transparent border border-gray-300 dark:border-gray-700 dark:text-gray-100 rounded focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+            className="field"
             placeholder="Ex: Como otimizar queries no banco..."
             required
             disabled={isLoading}
@@ -72,11 +67,13 @@ export default function PostForm({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Descrição</label>
+          <label htmlFor="post-description" className="label">Descrição</label>
           <textarea
+            id="post-description"
+            rows={2}
             value={form.description}
             onChange={(e) => onChange({ description: e.target.value })}
-            className="w-full p-2 bg-transparent border border-gray-300 dark:border-gray-700 dark:text-gray-100 rounded focus:ring-2 focus:ring-blue-500 outline-none transition-all resize-none h-24"
+            className="field field-sizing-content min-h-[4.25rem]"
             placeholder="Um breve resumo do artigo..."
             required
             disabled={isLoading}
@@ -84,7 +81,7 @@ export default function PostForm({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Conteúdo (Artigo)</label>
+          <span className="label">Conteúdo</span>
           <RichTextEditor
             content={form.content}
             onContentChange={(content) => onChange({ content })}
@@ -93,115 +90,87 @@ export default function PostForm({
           />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Imagem de Capa</label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleCover}
-              className="w-full p-2 bg-transparent border border-gray-300 dark:border-gray-700 dark:text-gray-100 rounded focus:ring-2 focus:ring-blue-500 outline-none transition-all file:mr-4 file:py-1 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-              disabled={isLoading}
-            />
-            {isUploadingCover && <p role="status" className="mt-2 text-sm text-gray-500">Enviando capa...</p>}
-            {form.image && (
-              <div className="mt-2 relative flex flex-col items-center justify-center border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-lg p-2 bg-gray-50 dark:bg-gray-800/50">
-                <img
-                  src={form.image}
-                  alt="Preview"
-                  className="max-h-48 rounded shadow-md object-contain"
-                  />
-                <button type="button" onClick={() => onChange({ image: "" })} disabled={isLoading} className="text-xs text-gray-500 dark:text-gray-400 hover:text-red-500 mt-2 cursor-pointer">Remover capa</button>
-              </div>
-            )}
+            <span className="label">Imagem de capa</span>
+            <div className="flex flex-wrap items-center gap-3">
+              {form.image && <img src={form.image} alt="Capa atual" className="h-14 w-[5.5rem] rounded-lg object-cover" />}
+              <button type="button" onClick={() => coverInputRef.current?.click()} disabled={isLoading} className="btn">
+                {isUploadingCover ? "Enviando..." : form.image ? "Trocar" : "Escolher imagem"}
+              </button>
+              {form.image && (
+                <button type="button" onClick={() => onChange({ image: "" })} disabled={isLoading} className="text-sm font-medium text-muted transition-colors duration-150 hover:text-danger">
+                  Remover
+                </button>
+              )}
+            </div>
+            <input ref={coverInputRef} type="file" accept="image/*" aria-label="Imagem de capa" onChange={handleCover} hidden />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Data de Publicação</label>
+            <label htmlFor="post-date" className="label">Data de publicação</label>
             <input
+              id="post-date"
               type="date"
               value={form.date}
               onChange={(e) => onChange({ date: e.target.value })}
-              className="w-full p-2 bg-transparent border border-gray-300 dark:border-gray-700 dark:text-gray-100 rounded focus:ring-2 focus:ring-blue-500 outline-none transition-all dark:scheme-dark"
+              className="field"
               required
               disabled={isLoading}
             />
           </div>
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tags do Post</label>
+        <div role="group" aria-labelledby="post-tags">
+          <span id="post-tags" className="label">Tags</span>
           {availableTags.length === 0 ? (
-            <p className="text-sm text-red-500 italic">Crie algumas tags primeiro.</p>
+            <p className="text-sm text-danger">Crie algumas tags primeiro.</p>
           ) : (
-            <div className="flex flex-wrap gap-2">
-              {availableTags.map(tag => (
-                <button
-                  key={tag.id}
-                  type="button"
-                  aria-pressed={form.tagIds.includes(tag.id)}
-                  onClick={() => toggleTag(tag.id)}
-                  disabled={isLoading}
-                  className={`px-3 py-1 rounded-full text-sm font-medium transition-colors border cursor-pointer ${
-                    form.tagIds.includes(tag.id)
-                      ? "bg-blue-100 dark:bg-sky-blue/20 text-blue-700 dark:text-sky-blue border-blue-300 dark:border-sky-blue"
-                      : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700"
-                  }`}
-                >
-                  {tag.name}
-                </button>
-              ))}
+            <div className="flex flex-wrap gap-1.5">
+              {availableTags.map((tag) => {
+                const isSelected = form.tagIds.includes(tag.id);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => toggleTag(tag.id)}
+                    disabled={isLoading}
+                    className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
+                      isSelected ? "border-sky-blue bg-accent-soft text-accent" : "border-line text-muted hover:text-ink"
+                    }`}
+                  >
+                    {tag.name}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
 
-        <div className="flex items-center gap-2 mt-2">
-          <input
-            type="checkbox"
-            id="is_public"
-            checked={form.isPublic}
-            onChange={(e) => onChange({ isPublic: e.target.checked })}
-            className="w-4 h-4 text-blue-600 dark:text-sky-blue border-gray-300 dark:border-gray-700 rounded focus:ring-blue-500 dark:focus:ring-sky-blue cursor-pointer"
-            disabled={isLoading}
-          />
-          <label htmlFor="is_public" className="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
-            Tornar post público e visível na Home
-          </label>
-        </div>
+        <Switch
+          label="Público e visível na home"
+          checked={form.isPublic}
+          onChange={(isPublic) => onChange({ isPublic })}
+          disabled={isLoading}
+        />
 
-        <p aria-live="polite" className={`text-xs ${saveFailed ? "text-red-500" : "text-gray-500 dark:text-gray-400"}`}>
-          {saveFailed
-            ? "Não foi possível guardar o rascunho neste navegador. Publique ou copie o texto antes de sair."
-            : isDirty && "Rascunho guardado neste navegador."}
-        </p>
-
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="submit"
-            disabled={isLoading}
-            className={`flex-1 ${isEditing ? 'bg-blue-600 hover:bg-blue-700' : 'bg-green-600 hover:bg-green-700'} text-white font-bold py-2 px-4 rounded transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed`}
-          >
-            {isSaving ? "Salvando..." : isEditing ? "Atualizar Post" : form.isPublic ? "Publicar Post" : "Salvar como privado"}
-          </button>
-          <button
-            type="button"
-            onClick={onPreview}
-            disabled={isLoading}
-            className="bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100 font-bold py-2 px-4 rounded transition-colors cursor-pointer flex items-center gap-2"
-          >
-            <FaEye /> Prévia
-          </button>
+        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+          <p aria-live="polite" className={`mr-auto text-[0.8125rem] ${saveFailed ? "text-danger" : "text-muted"}`}>
+            {saveFailed
+              ? "Não foi possível guardar o rascunho neste navegador. Publique ou copie o texto antes de sair."
+              : isDirty && "Rascunho guardado"}
+          </p>
           {(isEditing || isDirty) && (
-            <button
-              type="button"
-              onClick={onCancel}
-              disabled={isLoading}
-              className="text-gray-600 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 font-bold py-2 px-4 rounded transition-colors cursor-pointer"
-            >
+            <button type="button" onClick={onCancel} disabled={isLoading} className="px-2 text-sm font-semibold text-muted transition-colors duration-150 hover:text-danger">
               {isDirty ? "Descartar" : "Cancelar"}
             </button>
           )}
+          <button type="button" onClick={onPreview} disabled={isLoading} className="btn">Prévia</button>
+          <button type="submit" disabled={isLoading} className="btn btn-primary">
+            {isSaving ? "Salvando..." : isEditing ? "Atualizar post" : form.isPublic ? "Publicar post" : "Salvar como privado"}
+          </button>
         </div>
       </form>
-    </div>
+    </section>
   );
 }

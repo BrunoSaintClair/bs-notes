@@ -1,5 +1,9 @@
+const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** "2026-12-05" vira "5 dez 2026". */
 export function formatDate(dateStr: string): string {
-  return dateStr.split('-').reverse().join('/');
+  const [year, month, day] = dateStr.split("-").map(Number);
+  return `${day} ${MONTHS[month - 1]} ${year}`;
 }
 
 /** Data e hora de um instante enviado pela API, no fuso do navegador. */

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import type { PostSummary, Tag, DictionaryItem } from "@/types";
 import { api, AuthExpiredError, PermissionDeniedError } from "@/services/api";
 import ConfirmDialog, { type ConfirmOptions } from "@/components/common/ConfirmDialog";
+import SegmentedControl from "@/components/common/SegmentedControl";
 import PostForm from "@/components/Admin/PostForm";
 import PostList from "@/components/Admin/PostList";
 import PostPreview from "@/components/Admin/PostPreview";
@@ -11,6 +12,7 @@ import FeedbackList from "@/components/Admin/FeedbackList";
 import VisitStats from "@/components/Admin/VisitStats";
 import { usePostDraft } from "@/components/Admin/usePostDraft";
 import { compressImage } from "@/utils/compressImage";
+import { scrollBehavior } from "@/utils/motion";
 import { indexLetter } from "@/utils/text";
 import { usePageTitle } from "@/utils/usePageTitle";
 
@@ -20,15 +22,22 @@ interface AdminProps {
   dictionaryItems: DictionaryItem[];
   refreshData: () => Promise<void>;
   showToast: (message: string, type?: "error" | "success" | "warning" | "info") => void;
+  onLogout: () => void;
   onSessionExpired: () => void;
   onPermissionDenied: () => void;
 }
 
 type Tab = "posts" | "tags" | "dictionary" | "feedbacks" | "visits";
 
-const TAB_LABELS: Record<Tab, string> = { posts: "Posts", tags: "Tags", dictionary: "Dicionário", feedbacks: "Feedbacks", visits: "Acessos" };
+const TABS: { value: Tab; label: string }[] = [
+  { value: "posts", label: "Posts" },
+  { value: "tags", label: "Tags" },
+  { value: "dictionary", label: "Dicionário" },
+  { value: "feedbacks", label: "Feedbacks" },
+  { value: "visits", label: "Acessos" },
+];
 
-export default function Admin({ token, tags, dictionaryItems, refreshData, showToast, onSessionExpired, onPermissionDenied }: AdminProps) {
+export default function Admin({ token, tags, dictionaryItems, refreshData, showToast, onLogout, onSessionExpired, onPermissionDenied }: AdminProps) {
   usePageTitle("Admin");
 
   const [adminPosts, setAdminPosts] = useState<PostSummary[]>([]);
@@ -102,7 +111,7 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
   const handleEditPost = (post: PostSummary) => guardDraft(async () => {
     try {
       draft.edit(await api.getPost(post.id, token));
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
     } catch (error) {
       handleError(error, "Erro ao abrir o post.");
     }
@@ -151,7 +160,7 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
 
   const handleDeletePost = (post: PostSummary) => confirmDelete(
     "Excluir este post?",
-    `"${post.title}" será apagado de vez. Para só tirar do ar, edite o post e desmarque a opção de torná-lo público.`,
+    `"${post.title}" será apagado de vez. Para só tirar do ar, edite o post e desmarque “Público e visível na home”.`,
     async () => {
       await api.deletePost(post.id, token);
       if (draft.editingId === post.id) draft.reset();
@@ -223,32 +232,23 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
   );
 
   return (
-    <main className="flex-1 w-full container mx-auto p-4">
-      <h1 className="text-2xl font-bold mt-4 mb-6 flex justify-center dark:text-gray-100">Painel Administrativo</h1>
+    <main className="page-enter mx-auto w-full max-w-[1168px] flex-1 px-4 py-6 sm:px-6 md:py-10">
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <h1 className="page-title">Painel</h1>
+        <button type="button" onClick={onLogout} className="btn">Sair</button>
+      </div>
 
-      <div className="flex gap-4 mb-8 border-b border-gray-200 dark:border-gray-800 pb-2 overflow-x-auto">
-        {(Object.keys(TAB_LABELS) as Tab[]).map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 whitespace-nowrap transition-colors ${
-              activeTab === tab
-                ? "font-bold text-blue-600 dark:text-sky-blue border-b-2 border-blue-600 dark:border-sky-blue"
-                : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 cursor-pointer"
-            }`}
-          >
-            {TAB_LABELS[tab]}
-            {tab === "feedbacks" && unreadFeedbacks > 0 && (
-              <span className="relative ml-2 px-2 py-0.5 rounded-full bg-blue-600 text-white text-xs font-bold">
-                {unreadFeedbacks}<span className="sr-only"> não lidos</span>
-              </span>
-            )}
-          </button>
-        ))}
+      <div className="mb-5">
+        <SegmentedControl
+          label="Seções do painel"
+          options={TABS.map((tab) => tab.value === "feedbacks" ? { ...tab, badge: { count: unreadFeedbacks, label: "não lidos" } } : tab)}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
       </div>
 
       {activeTab === "posts" && (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-6">
           <PostForm
             form={draft.form}
             isEditing={draft.editingId !== null}
@@ -265,6 +265,7 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
           />
           <PostList
             posts={adminPosts}
+            editingId={draft.editingId}
             isLoading={isLoadingAdminPosts}
             onEdit={handleEditPost}
             onDelete={handleDeletePost}
@@ -295,7 +296,7 @@ export default function Admin({ token, tags, dictionaryItems, refreshData, showT
           onSubmit={handleSubmitTerm}
           onEdit={(item) => {
             fillTermForm(item);
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            window.scrollTo({ top: 0, behavior: scrollBehavior() });
           }}
           onCancelEdit={() => fillTermForm(null)}
           onDelete={handleDeleteTerm}

@@ -1,159 +1,90 @@
 import { useState, useMemo } from "react";
 import type { DictionaryItem } from "@/types";
+import SearchField from "@/components/common/SearchField";
 import { indexLetter, normalize } from "@/utils/text";
 import { usePageTitle } from "@/utils/usePageTitle";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("");
 
-const pillColors = (isSelected: boolean) =>
-  isSelected
-    ? "text-sky-blue bg-sky-blue/8 dark:bg-sky-blue/10"
-    : "text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/50";
+const LETTER = "h-8 min-w-8 rounded-lg px-2 text-sm transition-colors duration-150";
+const letterColors = (isSelected: boolean) =>
+  isSelected ? "bg-accent-soft font-semibold text-accent" : "font-semibold hover:text-accent";
 
-interface DictionaryProps {
-  items: DictionaryItem[];
+/** Destaca no texto o trecho encontrado pela busca, sem diferenciar acentos. */
+function Highlight({ text, query }: { text: string; query: string }) {
+  const normalized = normalize(text);
+  const start = query ? normalized.indexOf(query) : -1;
+  // Com tamanhos diferentes, a posição encontrada não valeria no texto original
+  if (start < 0 || normalized.length !== text.length) return text;
+  const end = start + query.length;
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark className="rounded-[3px] bg-sky-blue/25 text-inherit">{text.slice(start, end)}</mark>
+      {text.slice(end)}
+    </>
+  );
 }
 
-export default function Dictionary({ items }: DictionaryProps) {
+export default function Dictionary({ items }: { items: DictionaryItem[] }) {
   usePageTitle("Dicionário");
   const [selectedLetter, setSelectedLetter] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const query = normalize(searchQuery.trim());
 
-  const filteredItems = useMemo(() => {
-    const filtered = items.filter((item) => {
-      const matchesLetter = selectedLetter ? indexLetter(item.term) === selectedLetter : true;
-      const matchesQuery = searchQuery.trim() 
-        ? normalize(`${item.term} ${item.definition}`).includes(normalize(searchQuery.trim())) 
-        : true;
-      return matchesLetter && matchesQuery;
-    });
-
-    filtered.sort((a, b) => a.term.localeCompare(b.term));
-    return filtered;
-  }, [items, selectedLetter, searchQuery]);
+  const usedLetters = useMemo(() => new Set(items.map((item) => indexLetter(item.term))), [items]);
 
   const groupedItems = useMemo(() => {
     const groups: Record<string, DictionaryItem[]> = {};
-    filteredItems.forEach((item) => {
-      const letter = indexLetter(item.term);
-      if (!groups[letter]) groups[letter] = [];
-      groups[letter].push(item);
-    });
+    items
+      .filter((item) => !selectedLetter || indexLetter(item.term) === selectedLetter)
+      .filter((item) => normalize(`${item.term} ${item.definition}`).includes(query))
+      .sort((a, b) => a.term.localeCompare(b.term))
+      .forEach((item) => (groups[indexLetter(item.term)] ??= []).push(item));
     return Object.entries(groups).sort(([a], [b]) => a.localeCompare(b));
-  }, [filteredItems]);
-
-  const renderAllButton = (sizing: string) => (
-    <button
-      onClick={() => setSelectedLetter(null)}
-      className={`${sizing} rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer ${pillColors(selectedLetter === null)}`}
-    >
-      Todos
-    </button>
-  );
-
-  const renderLetterButton = (letter: string) => (
-    <button
-      key={letter}
-      onClick={() => setSelectedLetter(letter === selectedLetter ? null : letter)}
-      className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm font-semibold transition-all duration-200 cursor-pointer ${pillColors(selectedLetter === letter)}`}
-    >
-      {letter}
-    </button>
-  );
+  }, [items, selectedLetter, query]);
 
   return (
-    <main className="flex-1 max-w-[1120px] mx-auto px-4 sm:px-6 py-10 md:py-16 w-full">
-      {/* Page header */}
-      <div className="mb-12 md:mb-16 animate-fade-in-up">
-        <h1 className="text-3xl sm:text-4xl md:text-[2.75rem] font-extrabold text-gray-900 dark:text-white leading-[1.1] tracking-tight font-heading mb-4">
-          Dicionário
-        </h1>
-        <p className="text-gray-500 dark:text-gray-400 text-base leading-relaxed max-w-2xl">
-          Conheça termos e conceitos que devem aparecer em alguns posts.
-        </p>
+    <main className="page-enter mx-auto w-full max-w-[1168px] flex-1 px-4 py-6 sm:px-6 md:py-10">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="page-title">Dicionário</h1>
+        <SearchField label="Procurar termo" value={searchQuery} onChange={setSearchQuery} />
       </div>
+      <p className="mt-3 text-muted">Termos e conceitos que aparecem nos artigos.</p>
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-10 pb-6 dark:border-gray-800/60 animate-fade-in-up-delay-1">
-        {/* Alphabet pills */}
-        <div className="w-full lg:w-auto">
-          <div className="flex flex-wrap gap-1.5 pb-1 lg:hidden w-full">
-            {renderAllButton("px-3 py-1.5")}
-            {ALPHABET.map(renderLetterButton)}
-          </div>
-
-          <div className="hidden lg:flex flex-col gap-1.5">
-            <div className="flex gap-1.5">
-              {renderAllButton("w-[70px] h-8 flex items-center justify-center")}
-              {ALPHABET.slice(0, 12).map(renderLetterButton)}
-            </div>
-            <div className="flex gap-1.5">
-              {ALPHABET.slice(12).map(renderLetterButton)}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 min-w-fit px-4 py-2.5 rounded-lg border border-transparent transition-all duration-200 focus-within:border-gray-200 dark:focus-within:border-gray-700 focus-within:bg-white dark:focus-within:bg-gray-800/50">
-          <svg
-            className="w-4 h-4 text-gray-400 dark:text-gray-500 shrink-0"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
+      <div role="group" aria-label="Filtrar por letra" className="mt-6 mb-3 flex flex-wrap gap-0.5">
+        <button type="button" aria-pressed={selectedLetter === null} onClick={() => setSelectedLetter(null)} className={`${LETTER} ${letterColors(selectedLetter === null)}`}>
+          Todos
+        </button>
+        {ALPHABET.map((letter) => (
+          <button
+            key={letter}
+            type="button"
+            disabled={!usedLetters.has(letter)}
+            aria-pressed={selectedLetter === letter}
+            onClick={() => setSelectedLetter(letter === selectedLetter ? null : letter)}
+            className={`${LETTER} ${usedLetters.has(letter) ? letterColors(selectedLetter === letter) : "text-muted opacity-45"}`}
           >
-            <circle cx="11" cy="11" r="8"></circle>
-            <path d="m21 21-4.35-4.35"></path>
-          </svg>
-          <input
-            type="search"
-            aria-label="Procurar termo"
-            placeholder="Procurar termo..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="bg-transparent text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-600 focus:outline-none text-sm w-40 transition-colors duration-200"
-          />
-        </div>
+            {letter}
+          </button>
+        ))}
       </div>
 
-      <div className="animate-fade-in-up-delay-2">
-        {groupedItems.length > 0 ? (
-          <div className="space-y-12">
-            {groupedItems.map(([letter, terms]) => (
-              <section key={letter}>
-                <div className="flex items-center gap-4 mb-6">
-                  <span className="text-2xl font-extrabold text-sky-blue font-heading">
-                    {letter}
-                  </span>
-                  <div className="flex-1 h-px bg-gray-200/80 dark:bg-gray-800/60"></div>
-                  <span className="text-[11px] font-medium uppercase tracking-widest text-gray-400 dark:text-gray-500">
-                    {terms.length} {terms.length === 1 ? "termo" : "termos"}
-                  </span>
-                </div>
+      {groupedItems.length === 0 && <p className="py-20 text-center text-sm text-muted">Nenhum termo encontrado.</p>}
 
-                {/* Terms */}
-                <div className="space-y-1">
-                  {terms.map((item) => (
-                    <div
-                      key={item.id}
-                      className="group py-5 px-5 -mx-5 rounded-xl transition-colors duration-200 hover:bg-gray-50 dark:hover:bg-gray-800/30"
-                    >
-                      <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2 font-heading tracking-tight">
-                        {item.term}
-                      </h3>
-                      <p className="text-gray-500 dark:text-gray-400 text-sm leading-relaxed wrap-break-word">
-                        {item.definition}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </section>
+      {groupedItems.map(([letter, terms]) => (
+        <section key={letter} aria-label={`Letra ${letter}`} className="grid grid-cols-[2.25rem_minmax(0,1fr)] border-t border-line py-6 sm:grid-cols-[4rem_minmax(0,1fr)]">
+          <h2 className="text-2xl leading-tight font-extrabold text-accent">{letter}</h2>
+          <dl className="space-y-5">
+            {terms.map((item) => (
+              <div key={item.id} className="gap-6 leading-relaxed sm:grid sm:grid-cols-[13rem_minmax(0,1fr)]">
+                <dt className="font-heading font-bold wrap-break-word"><Highlight text={item.term} query={query} /></dt>
+                <dd className="text-[0.9375rem] text-muted wrap-break-word"><Highlight text={item.definition} query={query} /></dd>
+              </div>
             ))}
-          </div>
-        ) : (
-          <div className="text-center py-20">
-            <p className="text-gray-400 dark:text-gray-500 text-sm">Nenhum termo encontrado.</p>
-          </div>
-        )}
-      </div>
+          </dl>
+        </section>
+      ))}
     </main>
   );
 }
